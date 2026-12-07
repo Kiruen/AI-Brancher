@@ -3,8 +3,25 @@
 const branchListEl = document.getElementById('branch-list');
 const searchInput = document.getElementById('search-input');
 const toggleSideCards = document.getElementById('toggle-side-cards');
+const selectTargetWindow = document.getElementById('select-target-window');
 
 let allBranches = [];
+
+async function loadWindows(preferredWindowId) {
+  const resp = await chrome.runtime.sendMessage({ type: 'GET_WINDOWS' }).catch(() => null);
+  if (!resp || !resp.ok) return;
+  const currentVal = preferredWindowId !== undefined ? preferredWindowId : selectTargetWindow.value;
+  selectTargetWindow.innerHTML = '<option value="">自动（当前窗口）</option>';
+  (resp.windows || []).forEach((w) => {
+    const opt = document.createElement('option');
+    opt.value = String(w.id);
+    opt.textContent = w.label;
+    selectTargetWindow.appendChild(opt);
+  });
+  if (currentVal) {
+    selectTargetWindow.value = String(currentVal);
+  }
+}
 
 async function loadData() {
   const resp = await chrome.runtime.sendMessage({ type: 'GET_ALL_BRANCHES' }).catch(() => null);
@@ -12,6 +29,9 @@ async function loadData() {
   allBranches = resp.branches || [];
   if (resp.settings) {
     toggleSideCards.checked = resp.settings.showSideCardsByDefault !== false;
+    await loadWindows(resp.settings.preferredWindowId || '');
+  } else {
+    await loadWindows();
   }
   renderBranches();
 }
@@ -81,6 +101,19 @@ toggleSideCards.addEventListener('change', async () => {
     settings: { showSideCardsByDefault: toggleSideCards.checked }
   });
 });
+
+selectTargetWindow.addEventListener('change', async () => {
+  const val = selectTargetWindow.value;
+  await chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { preferredWindowId: val ? Number(val) : null }
+  });
+});
+
+if (chrome.windows) {
+  chrome.windows.onCreated.addListener(() => loadWindows());
+  chrome.windows.onRemoved.addListener(() => loadWindows());
+}
 
 searchInput.addEventListener('input', renderBranches);
 

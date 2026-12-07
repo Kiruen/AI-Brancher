@@ -26,6 +26,7 @@ async function getStorage() {
     branches: Array.isArray(data.branches) ? data.branches : [],
     settings: {
       showSideCardsByDefault: true,
+      preferredWindowId: null,
       ...(data.settings || {})
     }
   };
@@ -84,7 +85,26 @@ async function sendInjectPrompt(tabId, text) {
   }
 }
 
-async function activateOrReopenTab(tabId, fallbackUrl) {
+async function createTabInPreferredWindow(url, preferredWindowId) {
+  const createOpts = { url, active: true };
+  if (preferredWindowId) {
+    try {
+      const win = await chrome.windows.get(preferredWindowId);
+      if (win) {
+        createOpts.windowId = win.id;
+      }
+    } catch (_) {
+      // Preferred window was closed; fall back to default
+    }
+  }
+  const tab = await chrome.tabs.create(createOpts);
+  if (tab.windowId) {
+    await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+  }
+  return tab;
+}
+
+async function activateOrReopenTab(tabId, fallbackUrl, preferredWindowId = null) {
   if (tabId) {
     try {
       const tab = await chrome.tabs.get(tabId);
@@ -99,7 +119,7 @@ async function activateOrReopenTab(tabId, fallbackUrl) {
       // Tab was closed
     }
   }
-  const newTab = await chrome.tabs.create({ url: fallbackUrl, active: true });
+  const newTab = await createTabInPreferredWindow(fallbackUrl, preferredWindowId);
   await waitForTabComplete(newTab.id);
   return { tab: newTab, reopened: true };
 }
@@ -161,7 +181,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           targetBranchId
         } = message.payload;
 
-        const { branches } = await getStorage();
+        const { branches, settings } = await getStorage();
         let finalTabId = targetTabId;
         let finalTabUrl = targetTabUrl;
         let finalTabTitle = '';
@@ -169,7 +189,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
         if (targetType === 'new') {
           const destUrl = PLATFORM_URLS[targetPlatform] || PLATFORM_URLS.chatgpt;
-          const newTab = await chrome.tabs.create({ url: destUrl, active: true });
+          const newTab = await createTabInPreferredWindow(destUrl, settings.preferredWindowId);
           await waitForTabComplete(newTab.id);
 
           const parts = [];
@@ -195,7 +215,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             }
           }
 
-          const { tab } = await activateOrReopenTab(finalTabId, fallbackUrl);
+          const { tab } = await activateOrReopenTab(finalTabId, fallbackUrl, settings.preferredWindowId);
           finalTabId = tab.id;
           finalTabUrl = tab.url || fallbackUrl;
           finalTabTitle = tab.title || finalTabUrl;
@@ -231,7 +251,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       case 'APPEND_TO_BRANCH': {
         const { branchId, questionText } = message;
-        const { branches } = await getStorage();
+        const { branches, settings } = await getStorage();
         const branch = branches.find((b) => b.id === branchId);
         if (!branch) {
           sendResponse({ ok: false, error: 'Branch not found' });
@@ -239,7 +259,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         const { tab, reopened } = await activateOrReopenTab(
           branch.tabId,
-          branch.tabUrl || PLATFORM_URLS[branch.targetPlatform] || PLATFORM_URLS.chatgpt
+          branch.tabUrl || PLATFORM_URLS[branch.targetPlatform] || PLATFORM_URLS.chatgpt,
+          settings.preferredWindowId
         );
         if (reopened || branch.tabId !== tab.id) {
           branch.tabId = tab.id;
@@ -254,7 +275,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       case 'SWITCH_TO_BRANCH_TAB': {
         const { branchId } = message;
-        const { branches } = await getStorage();
+        const { branches, settings } = await getStorage();
         const branch = branches.find((b) => b.id === branchId);
         if (!branch) {
           sendResponse({ ok: false, error: 'Branch not found' });
@@ -262,7 +283,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         const { tab, reopened } = await activateOrReopenTab(
           branch.tabId,
-          branch.tabUrl || PLATFORM_URLS[branch.targetPlatform] || PLATFORM_URLS.chatgpt
+          branch.tabUrl || PLATFORM_URLS[branch.targetPlatform] || PLATFORM_URLS.chatgpt,
+          settings.preferredWindowId
         );
         if (reopened || branch.tabId !== tab.id) {
           branch.tabId = tab.id;
@@ -299,6 +321,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const filtered = branches.filter((b) => b.id !== message.branchId);
         await saveBranches(filtered);
         sendResponse({ ok: true });
+        break;
+      }
+
+      case 'GET_WINDOWS': {
+        const windows = await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] });
+        const list = windows.map((w, idx) => {
+          const activeTab = (w.tabs || []).find((t) => t.active);
+          const sampleTitle = activeTab && activeTab.title ? activeTab.title.slice(0, 22) : '';
+          return {
+            id: w.id,
+            focused: w.focused,
+            tabCount: (w.tabs || []).length,
+            label: `窗口 ${idx + 1}${w.focused ? ' (当前)' : ''} · ${(w.tabs || []).length}个标签${sampleTitle ? ` · ${sampleTitle}` : ''}`
+          };
+        });
+        sendResponse({ ok: true, windows: list });
         break;
       }
 
