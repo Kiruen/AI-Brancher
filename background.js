@@ -268,6 +268,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           branch.tabTitle = tab.title || branch.tabTitle;
           await saveBranches(branches);
         }
+        if (!reopened) {
+          await new Promise((r) => setTimeout(r, 200));
+        }
         await sendInjectPrompt(tab.id, questionText);
         sendResponse({ ok: true, branch });
         break;
