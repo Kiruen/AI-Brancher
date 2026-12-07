@@ -360,6 +360,7 @@
             : `
         <div class="aib-side-card-body">
           <div class="aib-side-card-meta">目标: ${platformLabel} · ${new Date(branch.createdAt).toLocaleTimeString()}</div>
+          ${branch.selectedText ? `<div class="aib-side-card-quote"></div>` : ''}
           ${branch.askText ? `<div class="aib-side-card-ask"></div>` : ''}
           <div class="aib-append-row">
             <input class="aib-append-input" type="text" placeholder="继续追问..." />
@@ -369,6 +370,11 @@
         }
       `;
 
+      if (!isCollapsed && branch.selectedText) {
+        const quoteEl = card.querySelector('.aib-side-card-quote');
+        quoteEl.textContent = branch.selectedText;
+        quoteEl.title = branch.selectedText;
+      }
       if (!isCollapsed && branch.askText) {
         card.querySelector('.aib-side-card-ask').textContent = branch.askText;
       }
