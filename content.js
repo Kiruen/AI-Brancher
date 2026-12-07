@@ -23,7 +23,7 @@
     const el = node.nodeType === 1 ? node : node.parentElement;
     return !!(
       el &&
-      el.closest('.aib-floating-btn, .aib-modal-backdrop, .aib-side-card, .aib-connector-svg')
+      el.closest('.aib-floating-btn, .aib-modal-backdrop, .aib-side-card, .aib-connector-svg, .aib-context-menu')
     );
   }
 
@@ -247,9 +247,93 @@
     }
   }
 
+  let activeContextMenu = null;
+
+  function closeContextMenu() {
+    if (activeContextMenu) {
+      activeContextMenu.remove();
+      activeContextMenu = null;
+    }
+  }
+
+  document.addEventListener('mousedown', (e) => {
+    if (activeContextMenu && !activeContextMenu.contains(e.target)) {
+      closeContextMenu();
+    }
+  });
+
+  function showHighlightContextMenu(x, y, branchId) {
+    closeContextMenu();
+    const branch = pageBranches.find((b) => b.id === branchId);
+    if (!branch) return;
+
+    const menu = document.createElement('div');
+    menu.className = 'aib-context-menu';
+    menu.style.left = `${Math.min(x, window.innerWidth - 210)}px`;
+    menu.style.top = `${Math.min(y, window.innerHeight - 210)}px`;
+
+    const isCardOpen = openCardIds.has(branchId);
+    menu.innerHTML = `
+      <button class="aib-ctx-item" data-act="rebranch">🚀 推送到其他目标...</button>
+      <button class="aib-ctx-item" data-act="jump">↗ 切换到关联标签页</button>
+      <button class="aib-ctx-item" data-act="copy">📋 复制上下文与划线内容</button>
+      <button class="aib-ctx-item" data-act="toggle-card">${isCardOpen ? '🙈 隐藏侧边小框' : '💬 显示侧边小框'}</button>
+      <div class="aib-ctx-sep"></div>
+      <button class="aib-ctx-item danger" data-act="delete">🗑 删除此分支高亮</button>
+    `;
+
+    menu.querySelector('[data-act="rebranch"]').addEventListener('click', () => {
+      closeContextMenu();
+      openBranchModal(branch.selectedText || '', null);
+    });
+
+    menu.querySelector('[data-act="jump"]').addEventListener('click', () => {
+      closeContextMenu();
+      chrome.runtime.sendMessage({ type: 'SWITCH_TO_BRANCH_TAB', branchId: branch.id });
+    });
+
+    menu.querySelector('[data-act="copy"]').addEventListener('click', async () => {
+      closeContextMenu();
+      const fullContext = Adapters.getFullContext();
+      const parts = [];
+      if (fullContext && fullContext.trim()) parts.push(fullContext.trim());
+      if (branch.selectedText && branch.selectedText.trim()) parts.push(branch.selectedText.trim());
+      const payload = parts.join('\n\n');
+      if (payload) await navigator.clipboard.writeText(payload).catch(() => {});
+    });
+
+    menu.querySelector('[data-act="toggle-card"]').addEventListener('click', () => {
+      closeContextMenu();
+      if (openCardIds.has(branchId)) openCardIds.delete(branchId);
+      else {
+        openCardIds.add(branchId);
+        collapsedCardIds.delete(branchId);
+      }
+      renderSideCards();
+    });
+
+    menu.querySelector('[data-act="delete"]').addEventListener('click', async () => {
+      closeContextMenu();
+      await chrome.runtime.sendMessage({ type: 'DELETE_BRANCH', branchId: branch.id });
+      openCardIds.delete(branch.id);
+      pageBranches = pageBranches.filter((b) => b.id !== branch.id);
+      const hl = document.querySelector(`.aib-highlight[data-branch-id="${branch.id}"]`);
+      if (hl) {
+        const parent = hl.parentNode;
+        while (hl.firstChild) parent.insertBefore(hl.firstChild, hl);
+        parent.removeChild(hl);
+      }
+      renderSideCards();
+    });
+
+    document.body.appendChild(menu);
+    activeContextMenu = menu;
+  }
+
   function attachHighlightClick(span, branchId) {
     span.addEventListener('click', (e) => {
       e.stopPropagation();
+      closeContextMenu();
       if (openCardIds.has(branchId)) {
         openCardIds.delete(branchId);
       } else {
@@ -257,6 +341,12 @@
         collapsedCardIds.delete(branchId);
       }
       renderSideCards();
+    });
+
+    span.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      showHighlightContextMenu(e.clientX, e.clientY, branchId);
     });
   }
 
@@ -304,6 +394,26 @@
       document.body.appendChild(connectorSvg);
     }
     return connectorSvg;
+  }
+
+  function computeConnectorPoints(hlRect, cardRect) {
+    const hlCenterY = hlRect.top + hlRect.height / 2;
+    const cardAnchorY = cardRect.top + 18;
+    if (cardRect.right <= hlRect.left) {
+      // Card is to the left of highlight
+      return { x1: hlRect.left - 4, y1: hlCenterY, x2: cardRect.right, y2: cardAnchorY };
+    }
+    if (cardRect.left >= hlRect.right) {
+      // Card is to the right of highlight
+      return { x1: hlRect.right + 4, y1: hlCenterY, x2: cardRect.left, y2: cardAnchorY };
+    }
+    // Horizontally overlapping: connect center-to-center vertically
+    const hlCenterX = hlRect.left + hlRect.width / 2;
+    const cardCenterX = cardRect.left + cardRect.width / 2;
+    if (cardRect.top >= hlRect.bottom) {
+      return { x1: hlCenterX, y1: hlRect.bottom + 2, x2: cardCenterX, y2: cardRect.top };
+    }
+    return { x1: hlCenterX, y1: hlRect.top - 2, x2: cardCenterX, y2: cardRect.bottom };
   }
 
   function renderSideCards() {
@@ -374,7 +484,8 @@
             <button class="aib-append-send">发送</button>
           </div>
         </div>
-        <div class="aib-resize-handle" title="拖拉调整大小"></div>`
+        <div class="aib-resize-handle aib-resize-handle-bl" title="拖拉调整大小"></div>
+        <div class="aib-resize-handle aib-resize-handle-br" title="拖拉调整大小"></div>`
         }
       `;
 
@@ -448,9 +559,10 @@
           if (e.key === 'Enter') doAppend();
         });
 
-        const resizeHandle = card.querySelector('.aib-resize-handle');
-        if (resizeHandle) {
-          resizeHandle.addEventListener('mousedown', (e) => {
+        const bindCornerResize = (selector, isLeft) => {
+          const handle = card.querySelector(selector);
+          if (!handle) return;
+          handle.addEventListener('mousedown', (e) => {
             e.preventDefault();
             e.stopPropagation();
             const startRect = card.getBoundingClientRect();
@@ -458,11 +570,27 @@
             const startY = e.clientY;
 
             const onResizeMove = (moveEvt) => {
-              const nextW = Math.min(600, Math.max(220, startRect.width + (moveEvt.clientX - startX)));
-              const nextH = Math.min(500, Math.max(120, startRect.height + (moveEvt.clientY - startY)));
+              const dx = moveEvt.clientX - startX;
+              const dy = moveEvt.clientY - startY;
+              const rawW = isLeft ? startRect.width - dx : startRect.width + dx;
+              const nextW = Math.min(600, Math.max(220, rawW));
+              const nextH = Math.min(500, Math.max(120, startRect.height + dy));
               card.style.width = `${nextW}px`;
               card.style.height = `${nextH}px`;
+              if (isLeft) {
+                const nextLeft = Math.max(8, startRect.right - nextW);
+                card.style.left = `${nextLeft}px`;
+                card.style.right = 'auto';
+                customCardPositions.set(branch.id, { left: nextLeft, top: startRect.top });
+              }
               cardSizes[branch.id] = { width: Math.round(nextW), height: Math.round(nextH) };
+              if (line && rect && rect.width > 0) {
+                const pts = computeConnectorPoints(rect, card.getBoundingClientRect());
+                line.setAttribute('x1', String(pts.x1));
+                line.setAttribute('y1', String(pts.y1));
+                line.setAttribute('x2', String(pts.x2));
+                line.setAttribute('y2', String(pts.y2));
+              }
             };
 
             const onResizeUp = () => {
@@ -475,7 +603,10 @@
             document.addEventListener('mousemove', onResizeMove);
             document.addEventListener('mouseup', onResizeUp);
           });
-        }
+        };
+
+        bindCornerResize('.aib-resize-handle-br', false);
+        bindCornerResize('.aib-resize-handle-bl', true);
       }
 
       document.body.appendChild(card);
@@ -499,9 +630,12 @@
           card.style.right = 'auto';
           card.style.top = `${nextTop}px`;
           customCardPositions.set(branch.id, { left: nextLeft, top: nextTop });
-          if (line) {
-            line.setAttribute('x2', String(nextLeft));
-            line.setAttribute('y2', String(nextTop + 18));
+          if (line && rect && rect.width > 0) {
+            const pts = computeConnectorPoints(rect, card.getBoundingClientRect());
+            line.setAttribute('x1', String(pts.x1));
+            line.setAttribute('y1', String(pts.y1));
+            line.setAttribute('x2', String(pts.x2));
+            line.setAttribute('y2', String(pts.y2));
           }
         };
 
@@ -523,12 +657,13 @@
       // Draw dashed connector line from highlight to card
       let line = null;
       if (rect && rect.width > 0) {
+        const pts = computeConnectorPoints(rect, cardRect);
         line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
         line.setAttribute('class', 'aib-connector-line');
-        line.setAttribute('x1', String(rect.right + 4));
-        line.setAttribute('y1', String(rect.top + rect.height / 2));
-        line.setAttribute('x2', String(cardRect.left));
-        line.setAttribute('y2', String(cardRect.top + 18));
+        line.setAttribute('x1', String(pts.x1));
+        line.setAttribute('y1', String(pts.y1));
+        line.setAttribute('x2', String(pts.x2));
+        line.setAttribute('y2', String(pts.y2));
         line.setAttribute('stroke', branch.targetPlatform === 'gemini' ? '#14b8a6' : '#3b82f6');
         line.setAttribute('stroke-width', '2');
         line.setAttribute('stroke-dasharray', '5,4');
