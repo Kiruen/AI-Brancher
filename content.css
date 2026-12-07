@@ -280,6 +280,12 @@
   border-bottom: 1px solid rgba(148, 163, 184, 0.15);
   font-size: 12px;
   font-weight: 600;
+  cursor: grab;
+  user-select: none;
+}
+
+.aib-side-card-header:active {
+  cursor: grabbing;
 }
 
 .aib-side-card[data-platform="gemini"] .aib-side-card-header {

@@ -13,6 +13,7 @@
   let settings = { showSideCardsByDefault: true };
   const openCardIds = new Set();
   const collapsedCardIds = new Set();
+  const customCardPositions = new Map();
   let connectorSvg = null;
   const cardElements = new Map();
 
@@ -326,13 +327,18 @@
     let nextMinTop = 70;
 
     positioned.forEach(({ branch, rect, desiredTop }) => {
-      const cardTop = Math.max(desiredTop, nextMinTop);
+      const customPos = customCardPositions.get(branch.id);
+      const cardTop = customPos ? customPos.top : Math.max(desiredTop, nextMinTop);
       const isCollapsed = collapsedCardIds.has(branch.id);
 
       const card = document.createElement('div');
       card.className = 'aib-side-card';
       card.dataset.platform = branch.targetPlatform || 'chatgpt';
       card.style.top = `${cardTop}px`;
+      if (customPos) {
+        card.style.left = `${customPos.left}px`;
+        card.style.right = 'auto';
+      }
 
       const platformLabel = branch.targetPlatform === 'gemini' ? 'Gemini' : 'ChatGPT';
       const titleText = branch.tabTitle || `${platformLabel} 分支`;
@@ -402,8 +408,40 @@
       document.body.appendChild(card);
       cardElements.set(branch.id, card);
 
+      const header = card.querySelector('.aib-side-card-header');
+      header.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.aib-icon-btn')) return;
+        e.preventDefault();
+        const startRect = card.getBoundingClientRect();
+        const offsetX = e.clientX - startRect.left;
+        const offsetY = e.clientY - startRect.top;
+        card.style.transition = 'none';
+
+        const onMouseMove = (moveEvt) => {
+          const maxLeft = Math.max(8, window.innerWidth - startRect.width - 8);
+          const maxTop = Math.max(8, window.innerHeight - startRect.height - 8);
+          const nextLeft = Math.min(maxLeft, Math.max(8, moveEvt.clientX - offsetX));
+          const nextTop = Math.min(maxTop, Math.max(8, moveEvt.clientY - offsetY));
+          card.style.left = `${nextLeft}px`;
+          card.style.right = 'auto';
+          card.style.top = `${nextTop}px`;
+          customCardPositions.set(branch.id, { left: nextLeft, top: nextTop });
+        };
+
+        const onMouseUp = () => {
+          document.removeEventListener('mousemove', onMouseMove);
+          document.removeEventListener('mouseup', onMouseUp);
+          renderSideCards();
+        };
+
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', onMouseUp);
+      });
+
       const cardRect = card.getBoundingClientRect();
-      nextMinTop = cardTop + cardRect.height + 12;
+      if (!customPos) {
+        nextMinTop = cardTop + cardRect.height + 12;
+      }
 
       // Draw dashed connector line from highlight to card
       if (rect && rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight) {
