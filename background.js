@@ -192,6 +192,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         let finalTabTitle = '';
         let finalPlatform = targetPlatform;
 
+        let injected = false;
         if (targetType === 'new') {
           const destUrl = PLATFORM_URLS[targetPlatform] || PLATFORM_URLS.chatgpt;
           const newTab = await createTabInPreferredWindow(destUrl, settings.preferredWindowId);
@@ -203,7 +204,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           if (askText && askText.trim()) parts.push(askText.trim());
           const promptText = parts.join('\n\n');
 
-          await sendInjectPrompt(newTab.id, promptText);
+          injected = await sendInjectPrompt(newTab.id, promptText);
           const refreshedTab = await chrome.tabs.get(newTab.id).catch(() => newTab);
           finalTabId = refreshedTab.id;
           finalTabUrl = refreshedTab.url || destUrl;
@@ -231,7 +232,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           if (askText && askText.trim()) parts.push(askText.trim());
           const promptText = parts.join('\n\n');
 
-          await sendInjectPrompt(finalTabId, promptText);
+          injected = await sendInjectPrompt(finalTabId, promptText);
+        }
+
+        if (!injected) {
+          sendResponse({ ok: false, error: 'Failed to inject prompt into target tab' });
+          break;
         }
 
         const newBranch = {

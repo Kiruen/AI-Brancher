@@ -177,7 +177,9 @@
     }
     renderTargets();
 
+    let cancelled = false;
     const closeModal = () => {
+      cancelled = true;
       backdrop.remove();
       activeModal = null;
     };
@@ -210,11 +212,12 @@
           targetTabId: selectedTarget.targetTabId,
           targetTabUrl: selectedTarget.targetTabUrl
         }
-      });
+      }).catch(() => null);
 
+      const wasCancelled = cancelled;
       closeModal();
 
-      if (resp && resp.ok && resp.branch) {
+      if (!wasCancelled && resp && resp.ok && resp.branch) {
         pageBranches.unshift(resp.branch);
         if (selectionRange) {
           wrapRangeWithHighlight(selectionRange, resp.branch);
