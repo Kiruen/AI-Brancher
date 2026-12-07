@@ -499,6 +499,10 @@
           card.style.right = 'auto';
           card.style.top = `${nextTop}px`;
           customCardPositions.set(branch.id, { left: nextLeft, top: nextTop });
+          if (line) {
+            line.setAttribute('x2', String(nextLeft));
+            line.setAttribute('y2', String(nextTop + 18));
+          }
         };
 
         const onMouseUp = () => {
