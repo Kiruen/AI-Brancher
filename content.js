@@ -354,6 +354,7 @@
         <div class="aib-side-card-header">
           <span class="aib-side-card-title" title="${titleText.replace(/"/g, '&quot;')}">🌿 ${titleText}</span>
           <div class="aib-side-card-btns">
+            <button class="aib-icon-btn" data-act="repush" title="重新推送上下文与划线内容">↻</button>
             <button class="aib-icon-btn" data-act="locate" title="定位到原文高亮处">⌖</button>
             <button class="aib-icon-btn" data-act="jump" title="切换到此标签页">↗</button>
             <button class="aib-icon-btn" data-act="toggle" title="${isCollapsed ? '展开' : '收起'}">${isCollapsed ? '+' : '−'}</button>
@@ -385,6 +386,20 @@
       if (!isCollapsed && branch.askText) {
         card.querySelector('.aib-side-card-ask').textContent = branch.askText;
       }
+
+      card.querySelector('[data-act="repush"]').addEventListener('click', async () => {
+        const fullContext = Adapters.getFullContext();
+        const parts = [];
+        if (fullContext && fullContext.trim()) parts.push(fullContext.trim());
+        if (branch.selectedText && branch.selectedText.trim()) parts.push(branch.selectedText.trim());
+        const payload = parts.join('\n\n');
+        if (!payload) return;
+        await chrome.runtime.sendMessage({
+          type: 'APPEND_TO_BRANCH',
+          branchId: branch.id,
+          questionText: payload
+        });
+      });
 
       card.querySelector('[data-act="locate"]').addEventListener('click', () => {
         const hl = document.querySelector(`.aib-highlight[data-branch-id="${branch.id}"]`);
