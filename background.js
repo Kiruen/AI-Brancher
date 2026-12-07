@@ -63,25 +63,33 @@ function waitForTabComplete(tabId, timeoutMs = 20000) {
 }
 
 async function sendInjectPrompt(tabId, text) {
+  console.log('[AI-Brancher] sendInjectPrompt -> tabId:', tabId, 'len:', text?.length);
   try {
-    await chrome.tabs.sendMessage(tabId, {
+    const res = await chrome.tabs.sendMessage(tabId, {
       type: 'INJECT_PROMPT',
       text
     });
-    return true;
+    if (res && res.ok) return true;
   } catch (err) {
-    // Content script might not be ready yet; retry once after a short delay
-    await new Promise((r) => setTimeout(r, 900));
-    try {
-      await chrome.tabs.sendMessage(tabId, {
-        type: 'INJECT_PROMPT',
-        text
-      });
-      return true;
-    } catch (e) {
-      console.warn('AI-Brancher: Failed to inject prompt into tab', tabId, e);
-      return false;
-    }
+    console.warn('[AI-Brancher] sendMessage failed, trying scripting.executeScript:', err?.message);
+  }
+
+  // Fallback: inject adapters.js directly (handles tabs opened before extension reload)
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: ['adapters.js']
+    });
+    const results = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: (promptText) => window.AIBrancherAdapters?.injectPromptIntoInput(promptText),
+      args: [text]
+    });
+    console.log('[AI-Brancher] executeScript result:', results);
+    return true;
+  } catch (e) {
+    console.error('[AI-Brancher] Failed to inject prompt into tab', tabId, e);
+    return false;
   }
 }
 
