@@ -4,6 +4,8 @@
   const Adapters = window.AIBrancherAdapters;
   if (!Adapters) return;
 
+  const t = (k, s) => (chrome.i18n && chrome.i18n.getMessage(k, s)) || k;
+
   let floatingBtn = null;
   let activeModal = null;
   let lastSelectionText = '';
@@ -100,7 +102,7 @@
         key: 'new-gemini',
         targetType: 'new',
         targetPlatform: 'gemini',
-        label: '✨ 新建 Gemini 对话',
+        label: t('newGemini'),
         badge: 'Gemini',
         badgeClass: 'aib-badge-gemini'
       },
@@ -108,7 +110,7 @@
         key: 'new-chatgpt',
         targetType: 'new',
         targetPlatform: 'chatgpt',
-        label: '💬 新建 ChatGPT 对话',
+        label: t('newChatgpt'),
         badge: 'ChatGPT',
         badgeClass: 'aib-badge-chatgpt'
       },
@@ -134,21 +136,21 @@
     modal.className = 'aib-modal';
     modal.innerHTML = `
       <div class="aib-modal-header">
-        <div class="aib-modal-title"><span>🌿</span><span>AI-Brancher · 创建分支</span></div>
-        <button class="aib-modal-close" title="关闭">×</button>
+        <div class="aib-modal-title"><span>🌿</span><span>${t('modalTitle')}</span></div>
+        <button class="aib-modal-close" title="${t('close')}">×</button>
       </div>
       <div class="aib-quote-box"></div>
       <div>
-        <label class="aib-field-label">追问内容（选填，留空则直接投送）</label>
-        <textarea class="aib-textarea" placeholder="输入你想针对这段内容提问的问题..."></textarea>
+        <label class="aib-field-label">${t('askLabel')}</label>
+        <textarea class="aib-textarea" placeholder="${t('askPlaceholder')}"></textarea>
       </div>
       <div>
-        <label class="aib-field-label">选择投送目标（绝不覆盖当前页）</label>
+        <label class="aib-field-label">${t('targetLabel')}</label>
         <div class="aib-target-list"></div>
       </div>
       <div class="aib-modal-actions">
-        <button class="aib-btn-secondary" data-action="cancel">取消</button>
-        <button class="aib-btn-primary" data-action="submit">投送到目标标签页</button>
+        <button class="aib-btn-secondary" data-action="cancel">${t('cancel')}</button>
+        <button class="aib-btn-primary" data-action="submit">${t('submitTarget')}</button>
       </div>
     `;
 
@@ -189,7 +191,7 @@
     modal.querySelector('[data-action="submit"]').addEventListener('click', async () => {
       const submitBtn = modal.querySelector('[data-action="submit"]');
       submitBtn.disabled = true;
-      submitBtn.textContent = '投送中...';
+      submitBtn.textContent = t('submitting');
 
       const askText = textarea.value.trim();
       const fullContext = selectedTarget.targetType === 'new' ? Adapters.getFullContext() : '';
@@ -274,12 +276,12 @@
 
     const isCardOpen = openCardIds.has(branchId);
     menu.innerHTML = `
-      <button class="aib-ctx-item" data-act="rebranch">🚀 推送到其他目标...</button>
-      <button class="aib-ctx-item" data-act="jump">↗ 切换到关联标签页</button>
-      <button class="aib-ctx-item" data-act="copy">📋 复制上下文与划线内容</button>
-      <button class="aib-ctx-item" data-act="toggle-card">${isCardOpen ? '🙈 隐藏侧边小框' : '💬 显示侧边小框'}</button>
+      <button class="aib-ctx-item" data-act="rebranch">${t('ctxRebranch')}</button>
+      <button class="aib-ctx-item" data-act="jump">${t('ctxJump')}</button>
+      <button class="aib-ctx-item" data-act="copy">${t('ctxCopy')}</button>
+      <button class="aib-ctx-item" data-act="toggle-card">${isCardOpen ? t('ctxHideCard') : t('ctxShowCard')}</button>
       <div class="aib-ctx-sep"></div>
-      <button class="aib-ctx-item danger" data-act="delete">🗑 删除此分支高亮</button>
+      <button class="aib-ctx-item danger" data-act="delete">${t('ctxDelete')}</button>
     `;
 
     menu.querySelector('[data-act="rebranch"]').addEventListener('click', () => {
@@ -477,11 +479,11 @@
         <div class="aib-side-card-header">
           <span class="aib-side-card-title" title="${titleText.replace(/"/g, '&quot;')}">🌿 ${titleText}</span>
           <div class="aib-side-card-btns">
-            <button class="aib-icon-btn" data-act="copy" title="复制上下文与划线内容">📋</button>
-            <button class="aib-icon-btn" data-act="locate" title="定位到原文高亮处">⌖</button>
-            <button class="aib-icon-btn" data-act="jump" title="切换到此标签页">↗</button>
-            <button class="aib-icon-btn" data-act="toggle" title="${isCollapsed ? '展开' : '收起'}">${isCollapsed ? '+' : '−'}</button>
-            <button class="aib-icon-btn" data-act="close" title="隐藏小框">×</button>
+            <button class="aib-icon-btn" data-act="copy" title="${t('copyTitle')}">📋</button>
+            <button class="aib-icon-btn" data-act="locate" title="${t('locateTitle')}">⌖</button>
+            <button class="aib-icon-btn" data-act="jump" title="${t('jumpTitle')}">↗</button>
+            <button class="aib-icon-btn" data-act="toggle" title="${isCollapsed ? t('expandTitle') : t('collapseTitle')}">${isCollapsed ? '+' : '−'}</button>
+            <button class="aib-icon-btn" data-act="close" title="${t('hideCardTitle')}">×</button>
           </div>
         </div>
         ${
@@ -489,16 +491,16 @@
             ? ''
             : `
         <div class="aib-side-card-body">
-          <div class="aib-side-card-meta">目标: ${platformLabel} · ${new Date(branch.createdAt).toLocaleTimeString()}</div>
+          <div class="aib-side-card-meta">${t('targetMeta', [platformLabel, new Date(branch.createdAt).toLocaleTimeString()])}</div>
           ${branch.selectedText ? `<div class="aib-side-card-quote"></div>` : ''}
           ${branch.askText ? `<div class="aib-side-card-ask"></div>` : ''}
           <div class="aib-append-row">
-            <input class="aib-append-input" type="text" placeholder="继续追问..." />
-            <button class="aib-append-send">发送</button>
+            <input class="aib-append-input" type="text" placeholder="${t('appendPlaceholder')}" />
+            <button class="aib-append-send">${t('send')}</button>
           </div>
         </div>
-        <div class="aib-resize-handle aib-resize-handle-bl" title="拖拉调整大小"></div>
-        <div class="aib-resize-handle aib-resize-handle-br" title="拖拉调整大小"></div>`
+        <div class="aib-resize-handle aib-resize-handle-bl" title="${t('resizeTitle')}"></div>
+        <div class="aib-resize-handle aib-resize-handle-br" title="${t('resizeTitle')}"></div>`
         }
       `;
 

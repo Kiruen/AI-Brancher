@@ -333,15 +333,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       case 'GET_WINDOWS': {
+        const t = (k, s) => chrome.i18n.getMessage(k, s) || k;
         const windows = await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] });
         const list = windows.map((w, idx) => {
-          const activeTab = (w.tabs || []).find((t) => t.active);
+          const activeTab = (w.tabs || []).find((tab) => tab.active);
           const sampleTitle = activeTab && activeTab.title ? activeTab.title.slice(0, 22) : '';
+          const winName = t('spWindowItem', [String(idx + 1)]);
+          const curStr = w.focused ? t('spWindowCurrent') : '';
+          const tabsStr = t('spWindowTabs', [String((w.tabs || []).length)]);
           return {
             id: w.id,
             focused: w.focused,
             tabCount: (w.tabs || []).length,
-            label: `窗口 ${idx + 1}${w.focused ? ' (当前)' : ''} · ${(w.tabs || []).length}个标签${sampleTitle ? ` · ${sampleTitle}` : ''}`
+            label: `${winName}${curStr} · ${tabsStr}${sampleTitle ? ` · ${sampleTitle}` : ''}`
           };
         });
         sendResponse({ ok: true, windows: list });

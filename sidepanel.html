@@ -13,21 +13,21 @@
         <span class="sp-logo">🌿</span>
         <div>
           <h1 class="sp-title">AI-Brancher</h1>
-          <p class="sp-subtitle">多标签分支对话管理</p>
+          <p class="sp-subtitle" data-i18n="spSubtitle">多标签分支对话管理</p>
         </div>
       </div>
     </header>
 
     <section class="sp-settings-bar">
       <label class="sp-toggle-label" for="toggle-side-cards">
-        <span>默认展示页面侧边小框</span>
+        <span data-i18n="spToggleSideCards">默认展示页面侧边小框</span>
         <input type="checkbox" id="toggle-side-cards" class="sp-toggle-input" />
         <span class="sp-toggle-slider"></span>
       </label>
       <div class="sp-window-row">
-        <label class="sp-window-label" for="select-target-window">新开/重开标签页窗口</label>
+        <label class="sp-window-label" for="select-target-window" data-i18n="spTargetWindow">新开/重开标签页窗口</label>
         <select id="select-target-window" class="sp-window-select">
-          <option value="">自动（当前窗口）</option>
+          <option value="" data-i18n="spWindowAuto">自动（当前窗口）</option>
         </select>
       </div>
     </section>
@@ -37,12 +37,13 @@
         type="text"
         id="search-input"
         class="sp-search-input"
+        data-i18n-placeholder="spSearchPlaceholder"
         placeholder="搜索分支、原文或标签页..."
       />
     </section>
 
     <main id="branch-list" class="sp-branch-list">
-      <div class="sp-empty">暂无分支记录。在 ChatGPT 或 Gemini 中划词并点击 Branch 即可创建。</div>
+      <div class="sp-empty" data-i18n="spEmpty">暂无分支记录。在 ChatGPT 或 Gemini 中划词并点击 Branch 即可创建。</div>
     </main>
   </div>
   <script src="sidepanel.js"></script>

@@ -1,5 +1,18 @@
 // AI-Brancher Side Panel Script
 
+const t = (k, s) => (chrome.i18n && chrome.i18n.getMessage(k, s)) || k;
+
+function applyI18n() {
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const msg = t(el.dataset.i18n);
+    if (msg) el.textContent = msg;
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+    const msg = t(el.dataset.i18nPlaceholder);
+    if (msg) el.placeholder = msg;
+  });
+}
+
 const branchListEl = document.getElementById('branch-list');
 const searchInput = document.getElementById('search-input');
 const toggleSideCards = document.getElementById('toggle-side-cards');
@@ -11,7 +24,7 @@ async function loadWindows(preferredWindowId) {
   const resp = await chrome.runtime.sendMessage({ type: 'GET_WINDOWS' }).catch(() => null);
   if (!resp || !resp.ok) return;
   const currentVal = preferredWindowId !== undefined ? preferredWindowId : selectTargetWindow.value;
-  selectTargetWindow.innerHTML = '<option value="">自动（当前窗口）</option>';
+  selectTargetWindow.innerHTML = `<option value="">${t('spWindowAuto')}</option>`;
   (resp.windows || []).forEach((w) => {
     const opt = document.createElement('option');
     opt.value = String(w.id);
@@ -50,7 +63,7 @@ function renderBranches() {
 
   if (filtered.length === 0) {
     branchListEl.innerHTML = `<div class="sp-empty">${
-      q ? '没有匹配的分支记录' : '暂无分支记录。在 ChatGPT 或 Gemini 中划词并点击 Branch 即可创建。'
+      q ? t('spNoMatch') : t('spEmpty')
     }</div>`;
     return;
   }
@@ -62,7 +75,7 @@ function renderBranches() {
 
     const platform = b.targetPlatform === 'gemini' ? 'gemini' : 'chatgpt';
     const platformLabel = platform === 'gemini' ? 'Gemini' : 'ChatGPT';
-    const statusText = b.isTabOpen ? '● 标签页运行中' : '○ 已关闭 (点击唤起)';
+    const statusText = b.isTabOpen ? t('spTabOpen') : t('spTabClosed');
     const title = b.askText || b.tabTitle || `${platformLabel} 分支`;
 
     card.innerHTML = `
@@ -71,7 +84,7 @@ function renderBranches() {
           <span class="sp-badge sp-badge-${platform}">${platformLabel}</span>
           <span class="sp-status ${b.isTabOpen ? 'open' : ''}">${statusText}</span>
         </div>
-        <button class="sp-delete-btn" title="删除分支">🗑</button>
+        <button class="sp-delete-btn" title="${t('spDeleteBranch')}">🗑</button>
       </div>
       <div class="sp-card-title"></div>
       <div class="sp-card-quote"></div>
@@ -88,7 +101,8 @@ function renderBranches() {
     card.querySelector('.sp-delete-btn').addEventListener('click', async (e) => {
       e.stopPropagation();
       await chrome.runtime.sendMessage({ type: 'DELETE_BRANCH', branchId: b.id });
-      loadData();
+      applyI18n();
+loadData();
     });
 
     branchListEl.appendChild(card);
@@ -119,8 +133,10 @@ searchInput.addEventListener('input', renderBranches);
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && (changes.branches || changes.settings)) {
-    loadData();
+    applyI18n();
+loadData();
   }
 });
 
+applyI18n();
 loadData();

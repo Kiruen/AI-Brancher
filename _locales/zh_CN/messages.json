@@ -1,0 +1,128 @@
+{
+  "appName": {
+    "message": "AI-Brancher"
+  },
+  "appDesc": {
+    "message": "从任意 AI 对话划词分支到新建或既有的 ChatGPT / Gemini 标签页，支持持久高亮与侧边小框追问。"
+  },
+  "actionTitle": {
+    "message": "打开 AI-Brancher 侧边栏"
+  },
+  "modalTitle": {
+    "message": "AI-Brancher · 创建分支"
+  },
+  "close": {
+    "message": "关闭"
+  },
+  "askLabel": {
+    "message": "追问内容（选填，留空则直接投送）"
+  },
+  "askPlaceholder": {
+    "message": "输入你想针对这段内容提问的问题..."
+  },
+  "targetLabel": {
+    "message": "选择投送目标（绝不覆盖当前页）"
+  },
+  "newGemini": {
+    "message": "✨ 新建 Gemini 对话"
+  },
+  "newChatgpt": {
+    "message": "💬 新建 ChatGPT 对话"
+  },
+  "cancel": {
+    "message": "取消"
+  },
+  "submitTarget": {
+    "message": "投送到目标标签页"
+  },
+  "submitting": {
+    "message": "投送中..."
+  },
+  "copyTitle": {
+    "message": "复制上下文与划线内容"
+  },
+  "locateTitle": {
+    "message": "定位到原文高亮处"
+  },
+  "jumpTitle": {
+    "message": "切换到此标签页"
+  },
+  "expandTitle": {
+    "message": "展开"
+  },
+  "collapseTitle": {
+    "message": "收起"
+  },
+  "hideCardTitle": {
+    "message": "隐藏小框"
+  },
+  "resizeTitle": {
+    "message": "拖拉调整大小"
+  },
+  "targetMeta": {
+    "message": "目标: $1 · $2"
+  },
+  "appendPlaceholder": {
+    "message": "继续追问..."
+  },
+  "send": {
+    "message": "发送"
+  },
+  "ctxRebranch": {
+    "message": "🚀 推送到其他目标..."
+  },
+  "ctxJump": {
+    "message": "↗ 切换到关联标签页"
+  },
+  "ctxCopy": {
+    "message": "📋 复制上下文与划线内容"
+  },
+  "ctxShowCard": {
+    "message": "💬 显示侧边小框"
+  },
+  "ctxHideCard": {
+    "message": "🙈 隐藏侧边小框"
+  },
+  "ctxDelete": {
+    "message": "🗑 删除此分支高亮"
+  },
+  "spSubtitle": {
+    "message": "多标签分支对话管理"
+  },
+  "spToggleSideCards": {
+    "message": "默认展示页面侧边小框"
+  },
+  "spTargetWindow": {
+    "message": "新开/重开标签页窗口"
+  },
+  "spWindowAuto": {
+    "message": "自动（当前窗口）"
+  },
+  "spWindowItem": {
+    "message": "窗口 $1"
+  },
+  "spWindowCurrent": {
+    "message": " (当前)"
+  },
+  "spWindowTabs": {
+    "message": "$1个标签"
+  },
+  "spSearchPlaceholder": {
+    "message": "搜索分支、原文或标签页..."
+  },
+  "spEmpty": {
+    "message": "暂无分支记录。在 ChatGPT 或 Gemini 中划词并点击 Branch 即可创建。"
+  },
+  "spNoMatch": {
+    "message": "没有匹配的分支记录"
+  },
+  "spTabOpen": {
+    "message": "● 标签页运行中"
+  },
+  "spTabClosed": {
+    "message": "○ 已关闭 (点击唤起)"
+  },
+  "spDeleteBranch": {
+    "message": "删除分支"
+  }
+}

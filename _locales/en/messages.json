@@ -1,0 +1,128 @@
+{
+  "appName": {
+    "message": "AI-Brancher"
+  },
+  "appDesc": {
+    "message": "Branch out from any AI conversation into new or existing ChatGPT & Gemini tabs with persistent highlights and side-card follow-ups."
+  },
+  "actionTitle": {
+    "message": "Open AI-Brancher Panel"
+  },
+  "modalTitle": {
+    "message": "AI-Brancher · Create Branch"
+  },
+  "close": {
+    "message": "Close"
+  },
+  "askLabel": {
+    "message": "Follow-up Question (Optional — leave blank to send directly)"
+  },
+  "askPlaceholder": {
+    "message": "Ask a question about this selection..."
+  },
+  "targetLabel": {
+    "message": "Select Target (Never overwrites current tab)"
+  },
+  "newGemini": {
+    "message": "✨ New Gemini Conversation"
+  },
+  "newChatgpt": {
+    "message": "💬 New ChatGPT Conversation"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "submitTarget": {
+    "message": "Send to Target Tab"
+  },
+  "submitting": {
+    "message": "Sending..."
+  },
+  "copyTitle": {
+    "message": "Copy context & selection"
+  },
+  "locateTitle": {
+    "message": "Scroll to highlight"
+  },
+  "jumpTitle": {
+    "message": "Switch to this tab"
+  },
+  "expandTitle": {
+    "message": "Expand"
+  },
+  "collapseTitle": {
+    "message": "Collapse"
+  },
+  "hideCardTitle": {
+    "message": "Hide card"
+  },
+  "resizeTitle": {
+    "message": "Drag to resize"
+  },
+  "targetMeta": {
+    "message": "Target: $1 · $2"
+  },
+  "appendPlaceholder": {
+    "message": "Follow up..."
+  },
+  "send": {
+    "message": "Send"
+  },
+  "ctxRebranch": {
+    "message": "🚀 Send to another target..."
+  },
+  "ctxJump": {
+    "message": "↗ Switch to linked tab"
+  },
+  "ctxCopy": {
+    "message": "📋 Copy context & selection"
+  },
+  "ctxShowCard": {
+    "message": "💬 Show side card"
+  },
+  "ctxHideCard": {
+    "message": "🙈 Hide side card"
+  },
+  "ctxDelete": {
+    "message": "🗑 Delete this branch highlight"
+  },
+  "spSubtitle": {
+    "message": "Multi-tab Branch Manager"
+  },
+  "spToggleSideCards": {
+    "message": "Show page side cards by default"
+  },
+  "spTargetWindow": {
+    "message": "Target window for new/reopened tabs"
+  },
+  "spWindowAuto": {
+    "message": "Auto (Current window)"
+  },
+  "spWindowItem": {
+    "message": "Window $1"
+  },
+  "spWindowCurrent": {
+    "message": " (Current)"
+  },
+  "spWindowTabs": {
+    "message": "$1 tabs"
+  },
+  "spSearchPlaceholder": {
+    "message": "Search branches, quotes, or tabs..."
+  },
+  "spEmpty": {
+    "message": "No branches yet. Select text in ChatGPT or Gemini and click Branch."
+  },
+  "spNoMatch": {
+    "message": "No matching branches"
+  },
+  "spTabOpen": {
+    "message": "● Tab open"
+  },
+  "spTabClosed": {
+    "message": "○ Closed (click to reopen)"
+  },
+  "spDeleteBranch": {
+    "message": "Delete branch"
+  }
+}

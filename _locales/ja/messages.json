@@ -1,0 +1,128 @@
+{
+  "appName": {
+    "message": "AI-Brancher"
+  },
+  "appDesc": {
+    "message": "ChatGPT や Gemini の会話からテキストを選択し、新規または既存のタブへブランチを作成。永続ハイライトとサイドカードで追加質問も可能です。"
+  },
+  "actionTitle": {
+    "message": "AI-Brancher パネルを開く"
+  },
+  "modalTitle": {
+    "message": "AI-Brancher · ブランチ作成"
+  },
+  "close": {
+    "message": "閉じる"
+  },
+  "askLabel": {
+    "message": "追加の質問（任意・空欄のまま送信可能）"
+  },
+  "askPlaceholder": {
+    "message": "この選択箇所について質問を入力..."
+  },
+  "targetLabel": {
+    "message": "送信先を選択（現在のタブは上書きされません）"
+  },
+  "newGemini": {
+    "message": "✨ 新しい Gemini 会話"
+  },
+  "newChatgpt": {
+    "message": "💬 新しい ChatGPT 会話"
+  },
+  "cancel": {
+    "message": "キャンセル"
+  },
+  "submitTarget": {
+    "message": "対象タブへ送信"
+  },
+  "submitting": {
+    "message": "送信中..."
+  },
+  "copyTitle": {
+    "message": "コンテキストと選択箇所をコピー"
+  },
+  "locateTitle": {
+    "message": "ハイライト位置へスクロール"
+  },
+  "jumpTitle": {
+    "message": "このタブへ切り替え"
+  },
+  "expandTitle": {
+    "message": "展開"
+  },
+  "collapseTitle": {
+    "message": "折りたたむ"
+  },
+  "hideCardTitle": {
+    "message": "カードを隠す"
+  },
+  "resizeTitle": {
+    "message": "ドラッグしてサイズ変更"
+  },
+  "targetMeta": {
+    "message": "送信先: $1 · $2"
+  },
+  "appendPlaceholder": {
+    "message": "追加で質問..."
+  },
+  "send": {
+    "message": "送信"
+  },
+  "ctxRebranch": {
+    "message": "🚀 別の送信先へ送る..."
+  },
+  "ctxJump": {
+    "message": "↗ 関連タブへ切り替え"
+  },
+  "ctxCopy": {
+    "message": "📋 コンテキストと選択箇所をコピー"
+  },
+  "ctxShowCard": {
+    "message": "💬 サイドカードを表示"
+  },
+  "ctxHideCard": {
+    "message": "🙈 サイドカードを隠す"
+  },
+  "ctxDelete": {
+    "message": "🗑 このブランチを削除"
+  },
+  "spSubtitle": {
+    "message": "マルチタブ・ブランチ管理"
+  },
+  "spToggleSideCards": {
+    "message": "ページのサイドカードをデフォルト表示"
+  },
+  "spTargetWindow": {
+    "message": "新規/再オープンタブのウィンドウ"
+  },
+  "spWindowAuto": {
+    "message": "自動（現在のウィンドウ）"
+  },
+  "spWindowItem": {
+    "message": "ウィンドウ $1"
+  },
+  "spWindowCurrent": {
+    "message": " (現在)"
+  },
+  "spWindowTabs": {
+    "message": "$1タブ"
+  },
+  "spSearchPlaceholder": {
+    "message": "ブランチ、引用、タブを検索..."
+  },
+  "spEmpty": {
+    "message": "ブランチがありません。ChatGPT や Gemini でテキストを選択して Branch をクリックしてください。"
+  },
+  "spNoMatch": {
+    "message": "一致するブランチがありません"
+  },
+  "spTabOpen": {
+    "message": "● タブ開いています"
+  },
+  "spTabClosed": {
+    "message": "○ 閉じられました（クリックで再開）"
+  },
+  "spDeleteBranch": {
+    "message": "ブランチを削除"
+  }
+}
