@@ -36,6 +36,21 @@ async function saveBranches(branches) {
   await chrome.storage.local.set({ branches });
 }
 
+function computeDeltaContext(prevContext = '', currentContext = '') {
+  if (!prevContext || !currentContext || currentContext === prevContext) return '';
+  if (currentContext.startsWith(prevContext)) {
+    return currentContext.slice(prevContext.length).trim();
+  }
+  const tail = prevContext.slice(-100);
+  if (tail.length >= 20) {
+    const idx = currentContext.lastIndexOf(tail);
+    if (idx !== -1) {
+      return currentContext.slice(idx + tail.length).trim();
+    }
+  }
+  return '';
+}
+
 function waitForTabReadyFast(tabId, maxWaitMs = 1500) {
   return new Promise((resolve) => {
     let done = false;
@@ -228,6 +243,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           finalPlatform = detectPlatform(finalTabUrl) !== 'unknown' ? detectPlatform(finalTabUrl) : finalPlatform;
 
           const parts = [];
+          const existingForTab = branches.find(
+            (b) => b.tabId === finalTabId && b.parentUrl === parentUrl && b.lastSyncedContext
+          );
+          if (existingForTab && fullContext) {
+            const delta = computeDeltaContext(existingForTab.lastSyncedContext, fullContext);
+            if (delta) {
+              parts.push(`[New Context]:\n${delta}`);
+              existingForTab.lastSyncedContext = fullContext;
+            }
+          }
           if (selectedText && selectedText.trim()) parts.push(selectedText.trim());
           if (askText && askText.trim()) parts.push(askText.trim());
           const promptText = parts.join('\n\n');
@@ -247,6 +272,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           parentPlatform: parentPlatform || detectPlatform(parentUrl),
           selectedText,
           askText: askText || '',
+          lastSyncedContext: fullContext || '',
           targetPlatform: finalPlatform,
           tabId: finalTabId,
           tabUrl: finalTabUrl,
@@ -261,7 +287,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       case 'APPEND_TO_BRANCH': {
-        const { branchId, questionText, autoSend } = message;
+        const { branchId, questionText, currentContext, autoSend } = message;
         const { branches, settings } = await getStorage();
         const branch = branches.find((b) => b.id === branchId);
         if (!branch) {
@@ -273,16 +299,32 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           branch.tabUrl || PLATFORM_URLS[branch.targetPlatform] || PLATFORM_URLS.chatgpt,
           settings.preferredWindowId
         );
+        let branchUpdated = false;
         if (reopened || branch.tabId !== tab.id) {
           branch.tabId = tab.id;
           branch.tabUrl = tab.url || branch.tabUrl;
           branch.tabTitle = tab.title || branch.tabTitle;
+          branchUpdated = true;
+        }
+        let finalPrompt = questionText;
+        if (currentContext && branch.lastSyncedContext) {
+          const delta = computeDeltaContext(branch.lastSyncedContext, currentContext);
+          if (delta) {
+            finalPrompt = `[New Context]:\n${delta}\n\n${questionText}`;
+            branch.lastSyncedContext = currentContext;
+            branchUpdated = true;
+          }
+        } else if (currentContext && !branch.lastSyncedContext) {
+          branch.lastSyncedContext = currentContext;
+          branchUpdated = true;
+        }
+        if (branchUpdated) {
           await saveBranches(branches);
         }
         if (!reopened) {
           await new Promise((r) => setTimeout(r, 200));
         }
-        await sendInjectPrompt(tab.id, questionText, Boolean(autoSend));
+        await sendInjectPrompt(tab.id, finalPrompt, Boolean(autoSend));
         sendResponse({ ok: true, branch });
         break;
       }

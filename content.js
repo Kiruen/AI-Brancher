@@ -196,7 +196,7 @@
       submitBtn.textContent = t('submitting');
 
       const askText = textarea.value.trim();
-      const fullContext = selectedTarget.targetType === 'new' ? Adapters.getFullContext() : '';
+      const fullContext = Adapters.getFullContext();
 
       const resp = await chrome.runtime.sendMessage({
         type: 'BRANCH_CREATE',
@@ -570,6 +570,7 @@
             type: 'APPEND_TO_BRANCH',
             branchId: branch.id,
             questionText: q,
+            currentContext: Adapters.getFullContext(),
             autoSend
           });
         };

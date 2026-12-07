@@ -11,9 +11,7 @@ window.AIBrancherAdapters = (() => {
   function compactText(str = '') {
     return str
       .replace(/[\u200B-\u200D\uFEFF]/g, '')
-      .replace(/[ \t\u00A0]+/g, ' ')
-      .replace(/ *\n */g, '\n')
-      .replace(/\n{2,}/g, '\n')
+      .replace(/\s+/g, ' ')
       .trim();
   }
 
@@ -27,7 +25,7 @@ window.AIBrancherAdapters = (() => {
         turns.forEach((el) => {
           const role = el.getAttribute('data-message-author-role') === 'user' ? 'User' : 'Assistant';
           const text = compactText(el.innerText || '');
-          if (text) lines.push(`[${role}]:${text}`);
+          if (text) lines.push(`[${role}]: ${text}`);
         });
       }
     } else if (platform === 'gemini') {
@@ -36,7 +34,7 @@ window.AIBrancherAdapters = (() => {
         all.forEach((el) => {
           const isUser = el.tagName.toLowerCase() === 'user-query';
           const text = compactText(el.innerText || '');
-          if (text) lines.push(`[${isUser ? 'User' : 'Assistant'}]:${text}`);
+          if (text) lines.push(`[${isUser ? 'User' : 'Assistant'}]: ${text}`);
         });
       }
     }
@@ -45,7 +43,7 @@ window.AIBrancherAdapters = (() => {
       const main = document.querySelector('main') || document.body;
       return compactText(main.innerText || '');
     }
-    return lines.join('\n');
+    return lines.join(' \n ');
   }
 
   function findInputElement(platform) {
@@ -106,19 +104,20 @@ window.AIBrancherAdapters = (() => {
       } catch (_) {}
     }
 
-    // 2. For long context (or fallback): batch-build <p> nodes in a DocumentFragment (< 2ms, no freeze)
+    // 2. For long context (or fallback): keep minimal <p> blocks (1 per paragraph) so Quill/ProseMirror never freezes
     const combined = beforeText ? `${beforeText}\n\n${text}` : text;
-    const lines = combined.split('\n');
+    const blocks = combined.split(/\n{2,}/);
     const frag = document.createDocumentFragment();
-    for (const line of lines) {
+    blocks.forEach((block, idx) => {
       const p = document.createElement('p');
-      if (line.length === 0) {
-        p.appendChild(document.createElement('br'));
-      } else {
-        p.textContent = line;
-      }
+      p.textContent = compactText(block);
       frag.appendChild(p);
-    }
+      if (idx < blocks.length - 1) {
+        const emptyP = document.createElement('p');
+        emptyP.appendChild(document.createElement('br'));
+        frag.appendChild(emptyP);
+      }
+    });
     el.innerHTML = '';
     el.appendChild(frag);
 
