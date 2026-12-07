@@ -78,32 +78,31 @@ window.AIBrancherAdapters = (() => {
   function insertIntoContentEditable(el, text) {
     el.focus();
 
-    // Try simulated paste first (works great with ProseMirror & Quill)
-    try {
-      const dt = new DataTransfer();
-      dt.setData('text/plain', text);
-      const pasteEvent = new ClipboardEvent('paste', {
-        bubbles: true,
-        cancelable: true,
-        clipboardData: dt
-      });
-      const notCancelled = el.dispatchEvent(pasteEvent);
-      // Check if editor actually received the text
-      if (el.innerText && el.innerText.trim().length > 0) {
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        return true;
-      }
-      if (!notCancelled) {
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        return true;
-      }
-    } catch (_) {
-      // Fallback below
-    }
+    const beforeText = (el.innerText || '').trim();
+    const toInsert = beforeText ? `\n\n${text}` : text;
 
-    // Fallback: build <p> paragraphs directly for ProseMirror / Quill
-    const existing = (el.innerText || '').trim();
-    const combined = existing ? `${existing}\n\n${text}` : text;
+    // Move caret to end before inserting
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch (_) {}
+
+    // 1. Try execCommand('insertText') which ProseMirror & Quill both handle natively
+    try {
+      document.execCommand('insertText', false, toInsert);
+      const probe = text.slice(0, Math.min(20, text.length));
+      if ((el.innerText || '').includes(probe)) {
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      }
+    } catch (_) {}
+
+    // 2. Fallback: build <p> paragraphs directly for ProseMirror / Quill
+    const combined = beforeText ? `${beforeText}\n\n${text}` : text;
     const lines = combined.split('\n');
     el.innerHTML = '';
     for (const line of lines) {

@@ -328,7 +328,7 @@
 
     positioned.forEach(({ branch, rect, desiredTop }) => {
       const customPos = customCardPositions.get(branch.id);
-      const cardTop = customPos ? customPos.top : Math.max(desiredTop, nextMinTop);
+      const cardTop = customPos ? Math.min(customPos.top, Math.max(8, window.innerHeight - 120)) : Math.max(desiredTop, nextMinTop);
       const isCollapsed = collapsedCardIds.has(branch.id);
 
       const card = document.createElement('div');
@@ -336,7 +336,8 @@
       card.dataset.platform = branch.targetPlatform || 'chatgpt';
       card.style.top = `${cardTop}px`;
       if (customPos) {
-        card.style.left = `${customPos.left}px`;
+        const clampedLeft = Math.min(customPos.left, Math.max(8, window.innerWidth - 288));
+        card.style.left = `${clampedLeft}px`;
         card.style.right = 'auto';
       }
 
