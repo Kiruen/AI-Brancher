@@ -14,6 +14,7 @@
   const openCardIds = new Set();
   const collapsedCardIds = new Set();
   const customCardPositions = new Map();
+  let cardSizes = {};
   let connectorSvg = null;
   const cardElements = new Map();
 
@@ -340,6 +341,11 @@
         card.style.left = `${clampedLeft}px`;
         card.style.right = 'auto';
       }
+      const savedSize = cardSizes[branch.id];
+      if (!isCollapsed && savedSize) {
+        if (savedSize.width) card.style.width = `${savedSize.width}px`;
+        if (savedSize.height) card.style.height = `${savedSize.height}px`;
+      }
 
       const platformLabel = branch.targetPlatform === 'gemini' ? 'Gemini' : 'ChatGPT';
       const titleText = branch.tabTitle || `${platformLabel} 分支`;
@@ -366,7 +372,8 @@
             <input class="aib-append-input" type="text" placeholder="继续追问..." />
             <button class="aib-append-send">发送</button>
           </div>
-        </div>`
+        </div>
+        <div class="aib-resize-handle" title="拖拉调整大小"></div>`
         }
       `;
 
@@ -422,6 +429,35 @@
         input.addEventListener('keydown', (e) => {
           if (e.key === 'Enter') doAppend();
         });
+
+        const resizeHandle = card.querySelector('.aib-resize-handle');
+        if (resizeHandle) {
+          resizeHandle.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const startRect = card.getBoundingClientRect();
+            const startX = e.clientX;
+            const startY = e.clientY;
+
+            const onResizeMove = (moveEvt) => {
+              const nextW = Math.min(600, Math.max(220, startRect.width + (moveEvt.clientX - startX)));
+              const nextH = Math.min(500, Math.max(120, startRect.height + (moveEvt.clientY - startY)));
+              card.style.width = `${nextW}px`;
+              card.style.height = `${nextH}px`;
+              cardSizes[branch.id] = { width: Math.round(nextW), height: Math.round(nextH) };
+            };
+
+            const onResizeUp = () => {
+              document.removeEventListener('mousemove', onResizeMove);
+              document.removeEventListener('mouseup', onResizeUp);
+              chrome.storage.local.set({ cardSizes });
+              renderSideCards();
+            };
+
+            document.addEventListener('mousemove', onResizeMove);
+            document.addEventListener('mouseup', onResizeUp);
+          });
+        }
       }
 
       document.body.appendChild(card);
@@ -489,6 +525,8 @@
   }
 
   async function loadPageBranches() {
+    const stored = await chrome.storage.local.get(['cardSizes']).catch(() => ({}));
+    cardSizes = stored.cardSizes || {};
     const resp = await chrome.runtime
       .sendMessage({ type: 'GET_BRANCHES_FOR_URL', url: location.href })
       .catch(() => null);
