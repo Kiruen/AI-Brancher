@@ -573,8 +573,8 @@
               const dx = moveEvt.clientX - startX;
               const dy = moveEvt.clientY - startY;
               const rawW = isLeft ? startRect.width - dx : startRect.width + dx;
-              const nextW = Math.min(600, Math.max(220, rawW));
-              const nextH = Math.min(500, Math.max(120, startRect.height + dy));
+              const nextW = Math.min(600, Math.max(140, rawW));
+              const nextH = Math.min(500, Math.max(76, startRect.height + dy));
               card.style.width = `${nextW}px`;
               card.style.height = `${nextH}px`;
               if (isLeft) {

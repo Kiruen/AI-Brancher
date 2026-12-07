@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI-Brancher",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Branch out from any AI conversation into new or existing ChatGPT & Gemini tabs with persistent highlights and side-card follow-ups.",
   "permissions": [
     "storage",
