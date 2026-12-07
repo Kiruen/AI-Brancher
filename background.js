@@ -1,0 +1,324 @@
+// AI-Brancher Background Service Worker
+
+const PLATFORM_URLS = {
+  gemini: 'https://gemini.google.com/app',
+  chatgpt: 'https://chatgpt.com/'
+};
+
+function detectPlatform(url = '') {
+  if (url.includes('gemini.google.com')) return 'gemini';
+  if (url.includes('chatgpt.com') || url.includes('chat.openai.com')) return 'chatgpt';
+  return 'unknown';
+}
+
+function isSupportedAiUrl(url = '') {
+  return detectPlatform(url) !== 'unknown';
+}
+
+// Open side panel on action click
+if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+}
+
+async function getStorage() {
+  const data = await chrome.storage.local.get(['branches', 'settings']);
+  return {
+    branches: Array.isArray(data.branches) ? data.branches : [],
+    settings: {
+      showSideCardsByDefault: true,
+      ...(data.settings || {})
+    }
+  };
+}
+
+async function saveBranches(branches) {
+  await chrome.storage.local.set({ branches });
+}
+
+function waitForTabComplete(tabId, timeoutMs = 20000) {
+  return new Promise((resolve) => {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (!done) {
+        done = true;
+        chrome.tabs.onUpdated.removeListener(listener);
+        resolve();
+      }
+    }, timeoutMs);
+
+    function listener(updatedTabId, changeInfo) {
+      if (updatedTabId === tabId && changeInfo.status === 'complete') {
+        if (!done) {
+          done = true;
+          clearTimeout(timer);
+          chrome.tabs.onUpdated.removeListener(listener);
+          // Give SPA frameworks a brief moment to mount
+          setTimeout(resolve, 700);
+        }
+      }
+    }
+    chrome.tabs.onUpdated.addListener(listener);
+  });
+}
+
+async function sendInjectPrompt(tabId, text) {
+  try {
+    await chrome.tabs.sendMessage(tabId, {
+      type: 'INJECT_PROMPT',
+      text
+    });
+    return true;
+  } catch (err) {
+    // Content script might not be ready yet; retry once after a short delay
+    await new Promise((r) => setTimeout(r, 900));
+    try {
+      await chrome.tabs.sendMessage(tabId, {
+        type: 'INJECT_PROMPT',
+        text
+      });
+      return true;
+    } catch (e) {
+      console.warn('AI-Brancher: Failed to inject prompt into tab', tabId, e);
+      return false;
+    }
+  }
+}
+
+async function activateOrReopenTab(tabId, fallbackUrl) {
+  if (tabId) {
+    try {
+      const tab = await chrome.tabs.get(tabId);
+      if (tab) {
+        await chrome.tabs.update(tab.id, { active: true });
+        if (tab.windowId) {
+          await chrome.windows.update(tab.windowId, { focused: true });
+        }
+        return { tab, reopened: false };
+      }
+    } catch (_) {
+      // Tab was closed
+    }
+  }
+  const newTab = await chrome.tabs.create({ url: fallbackUrl, active: true });
+  await waitForTabComplete(newTab.id);
+  return { tab: newTab, reopened: true };
+}
+
+// Keep branch tabUrl and tabTitle synced as the user navigates/chats in that tab
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  if (!changeInfo.url && !changeInfo.title) return;
+  const { branches } = await getStorage();
+  let changed = false;
+  for (const b of branches) {
+    if (b.tabId === tabId) {
+      if (changeInfo.url && b.tabUrl !== changeInfo.url) {
+        b.tabUrl = changeInfo.url;
+        changed = true;
+      }
+      if (changeInfo.title && b.tabTitle !== changeInfo.title) {
+        b.tabTitle = changeInfo.title;
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    await saveBranches(branches);
+  }
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  (async () => {
+    switch (message.type) {
+      case 'GET_AI_TABS': {
+        const tabs = await chrome.tabs.query({});
+        const currentTabId = sender.tab ? sender.tab.id : null;
+        const aiTabs = tabs
+          .filter((t) => isSupportedAiUrl(t.url))
+          .map((t) => ({
+            id: t.id,
+            windowId: t.windowId,
+            title: t.title || t.url,
+            url: t.url,
+            platform: detectPlatform(t.url),
+            isCurrent: t.id === currentTabId
+          }));
+        sendResponse({ ok: true, tabs: aiTabs });
+        break;
+      }
+
+      case 'BRANCH_CREATE': {
+        const {
+          parentUrl,
+          parentTitle,
+          parentPlatform,
+          selectedText,
+          fullContext,
+          askText,
+          targetType, // 'new' | 'existing-tab' | 'existing-branch'
+          targetPlatform,
+          targetTabId,
+          targetTabUrl,
+          targetBranchId
+        } = message.payload;
+
+        const { branches } = await getStorage();
+        let finalTabId = targetTabId;
+        let finalTabUrl = targetTabUrl;
+        let finalTabTitle = '';
+        let finalPlatform = targetPlatform;
+
+        if (targetType === 'new') {
+          const destUrl = PLATFORM_URLS[targetPlatform] || PLATFORM_URLS.chatgpt;
+          const newTab = await chrome.tabs.create({ url: destUrl, active: true });
+          await waitForTabComplete(newTab.id);
+
+          const parts = [];
+          if (fullContext && fullContext.trim()) parts.push(fullContext.trim());
+          if (selectedText && selectedText.trim()) parts.push(selectedText.trim());
+          if (askText && askText.trim()) parts.push(askText.trim());
+          const promptText = parts.join('\n\n');
+
+          await sendInjectPrompt(newTab.id, promptText);
+          const refreshedTab = await chrome.tabs.get(newTab.id).catch(() => newTab);
+          finalTabId = refreshedTab.id;
+          finalTabUrl = refreshedTab.url || destUrl;
+          finalTabTitle = refreshedTab.title || `${targetPlatform.toUpperCase()} New Chat`;
+        } else {
+          // Existing tab or existing branch
+          let fallbackUrl = targetTabUrl || PLATFORM_URLS[targetPlatform] || PLATFORM_URLS.chatgpt;
+          if (targetBranchId) {
+            const existingB = branches.find((b) => b.id === targetBranchId);
+            if (existingB) {
+              finalTabId = existingB.tabId;
+              fallbackUrl = existingB.tabUrl || fallbackUrl;
+              finalPlatform = existingB.targetPlatform || finalPlatform;
+            }
+          }
+
+          const { tab } = await activateOrReopenTab(finalTabId, fallbackUrl);
+          finalTabId = tab.id;
+          finalTabUrl = tab.url || fallbackUrl;
+          finalTabTitle = tab.title || finalTabUrl;
+          finalPlatform = detectPlatform(finalTabUrl) !== 'unknown' ? detectPlatform(finalTabUrl) : finalPlatform;
+
+          const parts = [];
+          if (selectedText && selectedText.trim()) parts.push(selectedText.trim());
+          if (askText && askText.trim()) parts.push(askText.trim());
+          const promptText = parts.join('\n\n');
+
+          await sendInjectPrompt(finalTabId, promptText);
+        }
+
+        const newBranch = {
+          id: `br_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          parentUrl,
+          parentTitle: parentTitle || parentUrl,
+          parentPlatform: parentPlatform || detectPlatform(parentUrl),
+          selectedText,
+          askText: askText || '',
+          targetPlatform: finalPlatform,
+          tabId: finalTabId,
+          tabUrl: finalTabUrl,
+          tabTitle: finalTabTitle,
+          createdAt: Date.now()
+        };
+
+        branches.unshift(newBranch);
+        await saveBranches(branches);
+        sendResponse({ ok: true, branch: newBranch });
+        break;
+      }
+
+      case 'APPEND_TO_BRANCH': {
+        const { branchId, questionText } = message;
+        const { branches } = await getStorage();
+        const branch = branches.find((b) => b.id === branchId);
+        if (!branch) {
+          sendResponse({ ok: false, error: 'Branch not found' });
+          break;
+        }
+        const { tab, reopened } = await activateOrReopenTab(
+          branch.tabId,
+          branch.tabUrl || PLATFORM_URLS[branch.targetPlatform] || PLATFORM_URLS.chatgpt
+        );
+        if (reopened || branch.tabId !== tab.id) {
+          branch.tabId = tab.id;
+          branch.tabUrl = tab.url || branch.tabUrl;
+          branch.tabTitle = tab.title || branch.tabTitle;
+          await saveBranches(branches);
+        }
+        await sendInjectPrompt(tab.id, questionText);
+        sendResponse({ ok: true, branch });
+        break;
+      }
+
+      case 'SWITCH_TO_BRANCH_TAB': {
+        const { branchId } = message;
+        const { branches } = await getStorage();
+        const branch = branches.find((b) => b.id === branchId);
+        if (!branch) {
+          sendResponse({ ok: false, error: 'Branch not found' });
+          break;
+        }
+        const { tab, reopened } = await activateOrReopenTab(
+          branch.tabId,
+          branch.tabUrl || PLATFORM_URLS[branch.targetPlatform] || PLATFORM_URLS.chatgpt
+        );
+        if (reopened || branch.tabId !== tab.id) {
+          branch.tabId = tab.id;
+          branch.tabUrl = tab.url || branch.tabUrl;
+          branch.tabTitle = tab.title || branch.tabTitle;
+          await saveBranches(branches);
+        }
+        sendResponse({ ok: true, branch });
+        break;
+      }
+
+      case 'GET_BRANCHES_FOR_URL': {
+        const { branches, settings } = await getStorage();
+        const url = message.url || (sender.tab ? sender.tab.url : '');
+        const matching = branches.filter((b) => b.parentUrl === url);
+        sendResponse({ ok: true, branches: matching, settings });
+        break;
+      }
+
+      case 'GET_ALL_BRANCHES': {
+        const { branches, settings } = await getStorage();
+        const openTabs = await chrome.tabs.query({});
+        const openTabIds = new Set(openTabs.map((t) => t.id));
+        const enriched = branches.map((b) => ({
+          ...b,
+          isTabOpen: openTabIds.has(b.tabId)
+        }));
+        sendResponse({ ok: true, branches: enriched, settings });
+        break;
+      }
+
+      case 'DELETE_BRANCH': {
+        const { branches } = await getStorage();
+        const filtered = branches.filter((b) => b.id !== message.branchId);
+        await saveBranches(filtered);
+        sendResponse({ ok: true });
+        break;
+      }
+
+      case 'GET_SETTINGS': {
+        const { settings } = await getStorage();
+        sendResponse({ ok: true, settings });
+        break;
+      }
+
+      case 'UPDATE_SETTINGS': {
+        const { settings } = await getStorage();
+        const nextSettings = { ...settings, ...(message.settings || {}) };
+        await chrome.storage.local.set({ settings: nextSettings });
+        sendResponse({ ok: true, settings: nextSettings });
+        break;
+      }
+
+      default:
+        sendResponse({ ok: false, error: 'Unknown message type' });
+    }
+  })();
+  return true; // Keep channel open for async response
+});

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-Brancher</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <div class="sp-container">
+    <header class="sp-header">
+      <div class="sp-brand">
+        <span class="sp-logo">🌿</span>
+        <div>
+          <h1 class="sp-title">AI-Brancher</h1>
+          <p class="sp-subtitle">多标签分支对话管理</p>
+        </div>
+      </div>
+    </header>
+
+    <section class="sp-settings-bar">
+      <label class="sp-toggle-label" for="toggle-side-cards">
+        <span>默认展示页面侧边小框</span>
+        <input type="checkbox" id="toggle-side-cards" class="sp-toggle-input" />
+        <span class="sp-toggle-slider"></span>
+      </label>
+    </section>
+
+    <section class="sp-search-box">
+      <input
+        type="text"
+        id="search-input"
+        class="sp-search-input"
+        placeholder="搜索分支、原文或标签页..."
+      />
+    </section>
+
+    <main id="branch-list" class="sp-branch-list">
+      <div class="sp-empty">暂无分支记录。在 ChatGPT 或 Gemini 中划词并点击 Branch 即可创建。</div>
+    </main>
+  </div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

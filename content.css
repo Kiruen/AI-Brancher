@@ -1,0 +1,370 @@
+/* AI-Brancher Content Script Styles */
+
+.aib-floating-btn {
+  position: fixed;
+  z-index: 2147483646;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #4f46e5, #0d9488);
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.aib-floating-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 12px 28px rgba(79, 70, 229, 0.45);
+}
+
+/* Modal Backdrop & Dialog */
+.aib-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: rgba(2, 6, 23, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.aib-modal {
+  width: 460px;
+  max-width: calc(100vw - 32px);
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.aib-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.aib-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.aib-modal-close {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.aib-modal-close:hover {
+  background: rgba(148, 163, 184, 0.15);
+  color: #f8fafc;
+}
+
+.aib-quote-box {
+  background: rgba(30, 41, 59, 0.85);
+  border-left: 3px solid #6366f1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #cbd5e1;
+  max-height: 96px;
+  overflow-y: auto;
+}
+
+.aib-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-bottom: 6px;
+  display: block;
+}
+
+.aib-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 68px;
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  resize: vertical;
+  outline: none;
+}
+
+.aib-textarea:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+}
+
+.aib-target-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.aib-target-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #1e293b;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  cursor: pointer;
+  font-size: 13px;
+  color: #e2e8f0;
+  transition: all 0.12s ease;
+}
+
+.aib-target-item:hover {
+  background: #273549;
+}
+
+.aib-target-item.selected {
+  background: rgba(79, 70, 229, 0.22);
+  border-color: #6366f1;
+  color: #ffffff;
+}
+
+.aib-target-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.aib-badge-gemini {
+  background: rgba(13, 148, 136, 0.22);
+  color: #2dd4bf;
+}
+
+.aib-badge-chatgpt {
+  background: rgba(59, 130, 246, 0.22);
+  color: #60a5fa;
+}
+
+.aib-target-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.aib-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.aib-btn-secondary {
+  padding: 8px 14px;
+  border-radius: 9px;
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.aib-btn-secondary:hover {
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.aib-btn-primary {
+  padding: 8px 16px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #4f46e5, #0d9488);
+  border: none;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aib-btn-primary:hover {
+  opacity: 0.92;
+}
+
+/* Persistent Highlight on Original Page */
+.aib-highlight {
+  background: rgba(59, 130, 246, 0.18);
+  border-bottom: 2px solid #3b82f6;
+  border-radius: 3px;
+  padding: 0 2px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.aib-highlight[data-platform="gemini"] {
+  background: rgba(20, 184, 166, 0.18);
+  border-bottom-color: #14b8a6;
+}
+
+.aib-highlight:hover {
+  background: rgba(59, 130, 246, 0.32);
+}
+
+.aib-highlight[data-platform="gemini"]:hover {
+  background: rgba(20, 184, 166, 0.32);
+}
+
+/* SVG Connector Overlay */
+.aib-connector-svg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 2147483640;
+}
+
+/* Side-Docked Branch Cards */
+.aib-side-card {
+  position: fixed;
+  right: 18px;
+  width: 280px;
+  z-index: 2147483642;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(10px);
+  color: #f8fafc;
+  border: 1.5px solid #3b82f6;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  transition: top 0.15s ease;
+}
+
+.aib-side-card[data-platform="gemini"] {
+  border-color: #14b8a6;
+}
+
+.aib-side-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: rgba(59, 130, 246, 0.18);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.aib-side-card[data-platform="gemini"] .aib-side-card-header {
+  background: rgba(20, 184, 166, 0.18);
+}
+
+.aib-side-card-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  margin-right: 6px;
+}
+
+.aib-side-card-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.aib-icon-btn {
+  background: transparent;
+  border: none;
+  color: #cbd5e1;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 5px;
+  border-radius: 5px;
+}
+
+.aib-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.aib-side-card-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aib-side-card-meta {
+  font-size: 11.5px;
+  color: #94a3b8;
+  line-height: 1.4;
+}
+
+.aib-side-card-ask {
+  font-size: 12.5px;
+  color: #e2e8f0;
+  line-height: 1.4;
+}
+
+.aib-append-row {
+  display: flex;
+  gap: 6px;
+}
+
+.aib-append-input {
+  flex: 1;
+  background: #1e293b;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: #f8fafc;
+  font-size: 12px;
+  outline: none;
+}
+
+.aib-append-input:focus {
+  border-color: #6366f1;
+}
+
+.aib-append-send {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: none;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aib-append-send:hover {
+  background: #4338ca;
+}

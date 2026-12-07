@@ -1,0 +1,483 @@
+// AI-Brancher Content Script
+
+(() => {
+  const Adapters = window.AIBrancherAdapters;
+  if (!Adapters) return;
+
+  let floatingBtn = null;
+  let activeModal = null;
+  let lastSelectionText = '';
+  let lastSelectionRange = null;
+
+  let pageBranches = [];
+  let settings = { showSideCardsByDefault: true };
+  const openCardIds = new Set();
+  const collapsedCardIds = new Set();
+  let connectorSvg = null;
+  const cardElements = new Map();
+
+  function isOwnElement(node) {
+    if (!node) return false;
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    return !!(
+      el &&
+      el.closest('.aib-floating-btn, .aib-modal-backdrop, .aib-side-card, .aib-connector-svg')
+    );
+  }
+
+  function removeFloatingBtn() {
+    if (floatingBtn) {
+      floatingBtn.remove();
+      floatingBtn = null;
+    }
+  }
+
+  function showFloatingBtn(rect) {
+    removeFloatingBtn();
+    floatingBtn = document.createElement('button');
+    floatingBtn.className = 'aib-floating-btn';
+    floatingBtn.innerHTML = `<span>🌿</span><span>Branch</span>`;
+    const top = Math.max(8, rect.top - 40);
+    const left = Math.min(window.innerWidth - 110, Math.max(8, rect.left + rect.width / 2 - 44));
+    floatingBtn.style.top = `${top}px`;
+    floatingBtn.style.left = `${left}px`;
+
+    floatingBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    floatingBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      removeFloatingBtn();
+      openBranchModal(lastSelectionText, lastSelectionRange);
+    });
+
+    document.body.appendChild(floatingBtn);
+  }
+
+  document.addEventListener('mouseup', (e) => {
+    if (isOwnElement(e.target)) return;
+    setTimeout(() => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) {
+        removeFloatingBtn();
+        return;
+      }
+      const text = sel.toString().trim();
+      if (!text || text.length < 2) {
+        removeFloatingBtn();
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      if (isOwnElement(range.commonAncestorContainer)) return;
+
+      lastSelectionText = text;
+      lastSelectionRange = range.cloneRange();
+      const rect = range.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) {
+        showFloatingBtn(rect);
+      }
+    }, 15);
+  });
+
+  document.addEventListener('mousedown', (e) => {
+    if (floatingBtn && !floatingBtn.contains(e.target)) {
+      removeFloatingBtn();
+    }
+  });
+
+  async function openBranchModal(selectedText, selectionRange) {
+    if (activeModal) activeModal.remove();
+
+    const tabsResp = await chrome.runtime.sendMessage({ type: 'GET_AI_TABS' }).catch(() => ({ tabs: [] }));
+    const openAiTabs = (tabsResp && tabsResp.tabs ? tabsResp.tabs : []).filter((t) => !t.isCurrent);
+
+    const targets = [
+      {
+        key: 'new-gemini',
+        targetType: 'new',
+        targetPlatform: 'gemini',
+        label: '✨ 新建 Gemini 对话',
+        badge: 'Gemini',
+        badgeClass: 'aib-badge-gemini'
+      },
+      {
+        key: 'new-chatgpt',
+        targetType: 'new',
+        targetPlatform: 'chatgpt',
+        label: '💬 新建 ChatGPT 对话',
+        badge: 'ChatGPT',
+        badgeClass: 'aib-badge-chatgpt'
+      },
+      ...openAiTabs.map((t) => ({
+        key: `tab-${t.id}`,
+        targetType: 'existing-tab',
+        targetPlatform: t.platform,
+        targetTabId: t.id,
+        targetTabUrl: t.url,
+        label: t.title || t.url,
+        badge: t.platform === 'gemini' ? 'Gemini Tab' : 'ChatGPT Tab',
+        badgeClass: t.platform === 'gemini' ? 'aib-badge-gemini' : 'aib-badge-chatgpt'
+      }))
+    ];
+
+    let selectedTarget = targets[0];
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'aib-modal-backdrop';
+    activeModal = backdrop;
+
+    const modal = document.createElement('div');
+    modal.className = 'aib-modal';
+    modal.innerHTML = `
+      <div class="aib-modal-header">
+        <div class="aib-modal-title"><span>🌿</span><span>AI-Brancher · 创建分支</span></div>
+        <button class="aib-modal-close" title="关闭">×</button>
+      </div>
+      <div class="aib-quote-box"></div>
+      <div>
+        <label class="aib-field-label">追问内容（选填，留空则直接投送）</label>
+        <textarea class="aib-textarea" placeholder="输入你想针对这段内容提问的问题..."></textarea>
+      </div>
+      <div>
+        <label class="aib-field-label">选择投送目标（绝不覆盖当前页）</label>
+        <div class="aib-target-list"></div>
+      </div>
+      <div class="aib-modal-actions">
+        <button class="aib-btn-secondary" data-action="cancel">取消</button>
+        <button class="aib-btn-primary" data-action="submit">投送到目标标签页</button>
+      </div>
+    `;
+
+    modal.querySelector('.aib-quote-box').textContent = selectedText;
+    const textarea = modal.querySelector('.aib-textarea');
+    const targetListEl = modal.querySelector('.aib-target-list');
+
+    function renderTargets() {
+      targetListEl.innerHTML = '';
+      targets.forEach((t) => {
+        const item = document.createElement('div');
+        item.className = `aib-target-item ${selectedTarget.key === t.key ? 'selected' : ''}`;
+        item.innerHTML = `
+          <span class="aib-target-badge ${t.badgeClass}">${t.badge}</span>
+          <span class="aib-target-title"></span>
+        `;
+        item.querySelector('.aib-target-title').textContent = t.label;
+        item.addEventListener('click', () => {
+          selectedTarget = t;
+          renderTargets();
+        });
+        targetListEl.appendChild(item);
+      });
+    }
+    renderTargets();
+
+    const closeModal = () => {
+      backdrop.remove();
+      activeModal = null;
+    };
+
+    modal.querySelector('.aib-modal-close').addEventListener('click', closeModal);
+    modal.querySelector('[data-action="cancel"]').addEventListener('click', closeModal);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+
+    modal.querySelector('[data-action="submit"]').addEventListener('click', async () => {
+      const submitBtn = modal.querySelector('[data-action="submit"]');
+      submitBtn.disabled = true;
+      submitBtn.textContent = '投送中...';
+
+      const askText = textarea.value.trim();
+      const fullContext = selectedTarget.targetType === 'new' ? Adapters.getFullContext() : '';
+
+      const resp = await chrome.runtime.sendMessage({
+        type: 'BRANCH_CREATE',
+        payload: {
+          parentUrl: location.href,
+          parentTitle: document.title,
+          parentPlatform: Adapters.detectPlatform(),
+          selectedText,
+          fullContext,
+          askText,
+          targetType: selectedTarget.targetType,
+          targetPlatform: selectedTarget.targetPlatform,
+          targetTabId: selectedTarget.targetTabId,
+          targetTabUrl: selectedTarget.targetTabUrl
+        }
+      });
+
+      closeModal();
+
+      if (resp && resp.ok && resp.branch) {
+        pageBranches.unshift(resp.branch);
+        if (selectionRange) {
+          wrapRangeWithHighlight(selectionRange, resp.branch);
+        } else {
+          highlightTextInPage(resp.branch);
+        }
+        if (settings.showSideCardsByDefault) {
+          openCardIds.add(resp.branch.id);
+        }
+        renderSideCards();
+      }
+    });
+
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    textarea.focus();
+  }
+
+  function wrapRangeWithHighlight(range, branch) {
+    try {
+      const span = document.createElement('span');
+      span.className = 'aib-highlight';
+      span.dataset.branchId = branch.id;
+      span.dataset.platform = branch.targetPlatform || 'chatgpt';
+      span.title = `Branch: ${branch.tabTitle || branch.targetPlatform}`;
+      const contents = range.extractContents();
+      span.appendChild(contents);
+      range.insertNode(span);
+      attachHighlightClick(span, branch.id);
+    } catch (_) {
+      highlightTextInPage(branch);
+    }
+  }
+
+  function attachHighlightClick(span, branchId) {
+    span.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (openCardIds.has(branchId)) {
+        openCardIds.delete(branchId);
+      } else {
+        openCardIds.add(branchId);
+        collapsedCardIds.delete(branchId);
+      }
+      renderSideCards();
+    });
+  }
+
+  function highlightTextInPage(branch) {
+    if (!branch || !branch.selectedText) return;
+    if (document.querySelector(`.aib-highlight[data-branch-id="${branch.id}"]`)) return;
+
+    const target = branch.selectedText.trim();
+    if (target.length < 2) return;
+    // Match first line or up to 80 chars for reliable DOM text node matching
+    const searchStr = target.split('\n')[0].trim().slice(0, 80);
+    if (!searchStr) return;
+
+    const root = document.querySelector('main') || document.body;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        if (isOwnElement(node)) return NodeFilter.FILTER_REJECT;
+        if (node.parentElement && node.parentElement.closest('.aib-highlight')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+
+    let node;
+    while ((node = walker.nextNode())) {
+      const idx = node.nodeValue.indexOf(searchStr);
+      if (idx !== -1) {
+        try {
+          const range = document.createRange();
+          range.setStart(node, idx);
+          range.setEnd(node, Math.min(node.nodeValue.length, idx + searchStr.length));
+          wrapRangeWithHighlight(range, branch);
+          break;
+        } catch (_) {}
+      }
+    }
+  }
+
+  function ensureConnectorSvg() {
+    if (!connectorSvg) {
+      connectorSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      connectorSvg.setAttribute('class', 'aib-connector-svg');
+      document.body.appendChild(connectorSvg);
+    }
+    return connectorSvg;
+  }
+
+  function renderSideCards() {
+    // Clear existing cards
+    cardElements.forEach((el) => el.remove());
+    cardElements.clear();
+    const svg = ensureConnectorSvg();
+    svg.innerHTML = '';
+
+    const visibleBranches = pageBranches.filter((b) => openCardIds.has(b.id));
+    if (visibleBranches.length === 0) return;
+
+    // Sort by vertical position of their highlight on screen
+    const positioned = visibleBranches
+      .map((b) => {
+        const hl = document.querySelector(`.aib-highlight[data-branch-id="${b.id}"]`);
+        const rect = hl ? hl.getBoundingClientRect() : null;
+        return { branch: b, hl, rect, desiredTop: rect ? Math.max(70, rect.top - 10) : 90 };
+      })
+      .sort((a, b) => a.desiredTop - b.desiredTop);
+
+    let nextMinTop = 70;
+
+    positioned.forEach(({ branch, rect, desiredTop }) => {
+      const cardTop = Math.max(desiredTop, nextMinTop);
+      const isCollapsed = collapsedCardIds.has(branch.id);
+
+      const card = document.createElement('div');
+      card.className = 'aib-side-card';
+      card.dataset.platform = branch.targetPlatform || 'chatgpt';
+      card.style.top = `${cardTop}px`;
+
+      const platformLabel = branch.targetPlatform === 'gemini' ? 'Gemini' : 'ChatGPT';
+      const titleText = branch.tabTitle || `${platformLabel} 分支`;
+
+      card.innerHTML = `
+        <div class="aib-side-card-header">
+          <span class="aib-side-card-title" title="${titleText.replace(/"/g, '&quot;')}">🌿 ${titleText}</span>
+          <div class="aib-side-card-btns">
+            <button class="aib-icon-btn" data-act="jump" title="切换到此标签页">↗</button>
+            <button class="aib-icon-btn" data-act="toggle" title="${isCollapsed ? '展开' : '收起'}">${isCollapsed ? '+' : '−'}</button>
+            <button class="aib-icon-btn" data-act="close" title="隐藏小框">×</button>
+          </div>
+        </div>
+        ${
+          isCollapsed
+            ? ''
+            : `
+        <div class="aib-side-card-body">
+          <div class="aib-side-card-meta">目标: ${platformLabel} · ${new Date(branch.createdAt).toLocaleTimeString()}</div>
+          ${branch.askText ? `<div class="aib-side-card-ask"></div>` : ''}
+          <div class="aib-append-row">
+            <input class="aib-append-input" type="text" placeholder="继续追问..." />
+            <button class="aib-append-send">发送</button>
+          </div>
+        </div>`
+        }
+      `;
+
+      if (!isCollapsed && branch.askText) {
+        card.querySelector('.aib-side-card-ask').textContent = branch.askText;
+      }
+
+      card.querySelector('[data-act="jump"]').addEventListener('click', () => {
+        chrome.runtime.sendMessage({ type: 'SWITCH_TO_BRANCH_TAB', branchId: branch.id });
+      });
+
+      card.querySelector('[data-act="toggle"]').addEventListener('click', () => {
+        if (collapsedCardIds.has(branch.id)) collapsedCardIds.delete(branch.id);
+        else collapsedCardIds.add(branch.id);
+        renderSideCards();
+      });
+
+      card.querySelector('[data-act="close"]').addEventListener('click', () => {
+        openCardIds.delete(branch.id);
+        renderSideCards();
+      });
+
+      if (!isCollapsed) {
+        const input = card.querySelector('.aib-append-input');
+        const sendBtn = card.querySelector('.aib-append-send');
+        const doAppend = async () => {
+          const q = input.value.trim();
+          if (!q) return;
+          input.value = '';
+          await chrome.runtime.sendMessage({
+            type: 'APPEND_TO_BRANCH',
+            branchId: branch.id,
+            questionText: q
+          });
+        };
+        sendBtn.addEventListener('click', doAppend);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') doAppend();
+        });
+      }
+
+      document.body.appendChild(card);
+      cardElements.set(branch.id, card);
+
+      const cardRect = card.getBoundingClientRect();
+      nextMinTop = cardTop + cardRect.height + 12;
+
+      // Draw dashed connector line from highlight to card
+      if (rect && rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight) {
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', String(rect.right + 4));
+        line.setAttribute('y1', String(rect.top + rect.height / 2));
+        line.setAttribute('x2', String(cardRect.left));
+        line.setAttribute('y2', String(cardRect.top + 18));
+        line.setAttribute('stroke', branch.targetPlatform === 'gemini' ? '#14b8a6' : '#3b82f6');
+        line.setAttribute('stroke-width', '2');
+        line.setAttribute('stroke-dasharray', '5,4');
+        svg.appendChild(line);
+      }
+    });
+  }
+
+  async function loadPageBranches() {
+    const resp = await chrome.runtime
+      .sendMessage({ type: 'GET_BRANCHES_FOR_URL', url: location.href })
+      .catch(() => null);
+    if (!resp || !resp.ok) return;
+
+    pageBranches = resp.branches || [];
+    settings = resp.settings || { showSideCardsByDefault: true };
+
+    pageBranches.forEach((b) => {
+      highlightTextInPage(b);
+      if (settings.showSideCardsByDefault) {
+        openCardIds.add(b.id);
+      }
+    });
+    renderSideCards();
+  }
+
+  // Listen for prompt injection from background
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message.type === 'INJECT_PROMPT') {
+      Adapters.injectPromptIntoInput(message.text).then((ok) => {
+        sendResponse({ ok });
+      });
+      return true;
+    }
+  });
+
+  // React to settings or branch changes from Side Panel
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.settings) {
+      settings = changes.settings.newValue || { showSideCardsByDefault: true };
+      if (settings.showSideCardsByDefault) {
+        pageBranches.forEach((b) => openCardIds.add(b.id));
+      } else {
+        openCardIds.clear();
+      }
+      renderSideCards();
+    }
+    if (changes.branches) {
+      loadPageBranches();
+    }
+  });
+
+  window.addEventListener('scroll', () => renderSideCards(), { passive: true });
+  window.addEventListener('resize', () => renderSideCards(), { passive: true });
+
+  // Initial load & SPA URL change watcher
+  let lastUrl = location.href;
+  setTimeout(loadPageBranches, 800);
+  setInterval(() => {
+    if (location.href !== lastUrl) {
+      lastUrl = location.href;
+      openCardIds.clear();
+      setTimeout(loadPageBranches, 800);
+    } else {
+      pageBranches.forEach((b) => highlightTextInPage(b));
+    }
+  }, 1500);
+})();
