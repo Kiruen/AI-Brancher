@@ -151,7 +151,7 @@ window.AIBrancherAdapters = (() => {
 
   async function injectPromptIntoInput(text, autoSend = false) {
     const platform = detectPlatform();
-    const maxWaitMs = 8000;
+    const maxWaitMs = 15000;
     const start = Date.now();
 
     while (Date.now() - start < maxWaitMs) {
@@ -173,7 +173,7 @@ window.AIBrancherAdapters = (() => {
         }
         return ok;
       }
-      await new Promise((r) => setTimeout(r, 250));
+      await new Promise((r) => setTimeout(r, 120));
     }
     return false;
   }

@@ -36,26 +36,22 @@ async function saveBranches(branches) {
   await chrome.storage.local.set({ branches });
 }
 
-function waitForTabComplete(tabId, timeoutMs = 20000) {
+function waitForTabReadyFast(tabId, maxWaitMs = 1500) {
   return new Promise((resolve) => {
     let done = false;
-    const timer = setTimeout(() => {
+    const finish = () => {
       if (!done) {
         done = true;
+        clearTimeout(timer);
         chrome.tabs.onUpdated.removeListener(listener);
         resolve();
       }
-    }, timeoutMs);
+    };
+    const timer = setTimeout(finish, maxWaitMs);
 
     function listener(updatedTabId, changeInfo) {
       if (updatedTabId === tabId && changeInfo.status === 'complete') {
-        if (!done) {
-          done = true;
-          clearTimeout(timer);
-          chrome.tabs.onUpdated.removeListener(listener);
-          // Give SPA frameworks a brief moment to mount
-          setTimeout(resolve, 700);
-        }
+        finish();
       }
     }
     chrome.tabs.onUpdated.addListener(listener);
@@ -129,7 +125,7 @@ async function activateOrReopenTab(tabId, fallbackUrl, preferredWindowId = null)
     }
   }
   const newTab = await createTabInPreferredWindow(fallbackUrl, preferredWindowId);
-  await waitForTabComplete(newTab.id);
+  await waitForTabReadyFast(newTab.id, 1500);
   return { tab: newTab, reopened: true };
 }
 
@@ -199,7 +195,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (targetType === 'new') {
           const destUrl = PLATFORM_URLS[targetPlatform] || PLATFORM_URLS.chatgpt;
           const newTab = await createTabInPreferredWindow(destUrl, settings.preferredWindowId);
-          await waitForTabComplete(newTab.id);
+          await waitForTabReadyFast(newTab.id, 1500);
 
           const parts = [];
           if (fullContext && fullContext.trim()) parts.push(fullContext.trim());
