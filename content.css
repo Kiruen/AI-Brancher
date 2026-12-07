@@ -460,6 +460,8 @@
 
 .aib-append-input {
   flex: 1;
+  min-width: 0;
+  width: 0;
   background: #1e293b;
   border: 1px solid rgba(148, 163, 184, 0.25);
   border-radius: 8px;
