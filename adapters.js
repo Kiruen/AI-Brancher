@@ -8,6 +8,15 @@ window.AIBrancherAdapters = (() => {
     return 'unknown';
   }
 
+  function compactText(str = '') {
+    return str
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/[ \t\u00A0]+/g, ' ')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{2,}/g, '\n')
+      .trim();
+  }
+
   function getFullContext() {
     const platform = detectPlatform();
     const lines = [];
@@ -17,32 +26,26 @@ window.AIBrancherAdapters = (() => {
       if (turns.length > 0) {
         turns.forEach((el) => {
           const role = el.getAttribute('data-message-author-role') === 'user' ? 'User' : 'Assistant';
-          const text = (el.innerText || '').trim();
-          if (text) lines.push(`[${role}]:\n${text}`);
+          const text = compactText(el.innerText || '');
+          if (text) lines.push(`[${role}]:${text}`);
         });
       }
     } else if (platform === 'gemini') {
-      const queries = document.querySelectorAll('user-query, .user-query-container, [data-test-id="user-query"]');
-      const responses = document.querySelectorAll('model-response, .model-response-container, message-content');
-      if (queries.length > 0 || responses.length > 0) {
-        const all = Array.from(
-          document.querySelectorAll('user-query, model-response')
-        );
-        if (all.length > 0) {
-          all.forEach((el) => {
-            const isUser = el.tagName.toLowerCase() === 'user-query';
-            const text = (el.innerText || '').trim();
-            if (text) lines.push(`[${isUser ? 'User' : 'Assistant'}]:\n${text}`);
-          });
-        }
+      const all = Array.from(document.querySelectorAll('user-query, model-response'));
+      if (all.length > 0) {
+        all.forEach((el) => {
+          const isUser = el.tagName.toLowerCase() === 'user-query';
+          const text = compactText(el.innerText || '');
+          if (text) lines.push(`[${isUser ? 'User' : 'Assistant'}]:${text}`);
+        });
       }
     }
 
     if (lines.length === 0) {
       const main = document.querySelector('main') || document.body;
-      return (main.innerText || '').trim().slice(0, 12000);
+      return compactText(main.innerText || '');
     }
-    return lines.join('\n\n---\n\n');
+    return lines.join('\n');
   }
 
   function findInputElement(platform) {
