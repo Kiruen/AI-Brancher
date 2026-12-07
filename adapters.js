@@ -91,20 +91,22 @@ window.AIBrancherAdapters = (() => {
       sel.addRange(range);
     } catch (_) {}
 
-    // 1. Try execCommand('insertText') which ProseMirror & Quill both handle natively
-    try {
-      document.execCommand('insertText', false, toInsert);
-      const probe = text.slice(0, Math.min(20, text.length));
-      if ((el.innerText || '').includes(probe)) {
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        return true;
-      }
-    } catch (_) {}
+    // 1. For short text (< 500 chars), execCommand('insertText') is instant & native
+    if (toInsert.length < 500) {
+      try {
+        document.execCommand('insertText', false, toInsert);
+        const probe = text.slice(0, Math.min(20, text.length));
+        if ((el.innerText || '').includes(probe)) {
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          return true;
+        }
+      } catch (_) {}
+    }
 
-    // 2. Fallback: build <p> paragraphs directly for ProseMirror / Quill
+    // 2. For long context (or fallback): batch-build <p> nodes in a DocumentFragment (< 2ms, no freeze)
     const combined = beforeText ? `${beforeText}\n\n${text}` : text;
     const lines = combined.split('\n');
-    el.innerHTML = '';
+    const frag = document.createDocumentFragment();
     for (const line of lines) {
       const p = document.createElement('p');
       if (line.length === 0) {
@@ -112,8 +114,10 @@ window.AIBrancherAdapters = (() => {
       } else {
         p.textContent = line;
       }
-      el.appendChild(p);
+      frag.appendChild(p);
     }
+    el.innerHTML = '';
+    el.appendChild(frag);
 
     // Move caret to end
     try {
