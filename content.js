@@ -416,6 +416,19 @@
     return { x1: hlCenterX, y1: hlRect.top - 2, x2: cardCenterX, y2: cardRect.bottom };
   }
 
+  function findHighlightForBranch(branch) {
+    let hl = document.querySelector(`.aib-highlight[data-branch-id="${branch.id}"]`);
+    if (!hl && branch.selectedText) {
+      const probe = branch.selectedText.trim().slice(0, 20);
+      if (probe) {
+        hl = Array.from(document.querySelectorAll('.aib-highlight')).find((el) =>
+          (el.textContent || '').includes(probe)
+        );
+      }
+    }
+    return hl || null;
+  }
+
   function renderSideCards() {
     // Clear existing cards
     cardElements.forEach((el) => el.remove());
@@ -429,7 +442,7 @@
     // Sort by vertical position of their highlight on screen
     const positioned = visibleBranches
       .map((b) => {
-        const hl = document.querySelector(`.aib-highlight[data-branch-id="${b.id}"]`);
+        const hl = findHighlightForBranch(b);
         const rect = hl ? hl.getBoundingClientRect() : null;
         return { branch: b, hl, rect, desiredTop: rect ? Math.max(70, rect.top - 10) : 90 };
       })
@@ -516,7 +529,7 @@
       });
 
       card.querySelector('[data-act="locate"]').addEventListener('click', () => {
-        const hl = document.querySelector(`.aib-highlight[data-branch-id="${branch.id}"]`);
+        const hl = findHighlightForBranch(branch);
         if (hl) {
           hl.scrollIntoView({ behavior: 'smooth', block: 'center' });
           hl.classList.remove('aib-highlight-flash');
