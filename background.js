@@ -62,12 +62,13 @@ function waitForTabComplete(tabId, timeoutMs = 20000) {
   });
 }
 
-async function sendInjectPrompt(tabId, text) {
-  console.log('[AI-Brancher] sendInjectPrompt -> tabId:', tabId, 'len:', text?.length);
+async function sendInjectPrompt(tabId, text, autoSend = false) {
+  console.log('[AI-Brancher] sendInjectPrompt -> tabId:', tabId, 'len:', text?.length, 'autoSend:', autoSend);
   try {
     const res = await chrome.tabs.sendMessage(tabId, {
       type: 'INJECT_PROMPT',
-      text
+      text,
+      autoSend
     });
     if (res && res.ok) return true;
   } catch (err) {
@@ -82,8 +83,8 @@ async function sendInjectPrompt(tabId, text) {
     });
     const results = await chrome.scripting.executeScript({
       target: { tabId },
-      func: (promptText) => window.AIBrancherAdapters?.injectPromptIntoInput(promptText),
-      args: [text]
+      func: (promptText, shouldSend) => window.AIBrancherAdapters?.injectPromptIntoInput(promptText, shouldSend),
+      args: [text, autoSend]
     });
     console.log('[AI-Brancher] executeScript result:', results);
     return true;
@@ -258,7 +259,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       case 'APPEND_TO_BRANCH': {
-        const { branchId, questionText } = message;
+        const { branchId, questionText, autoSend } = message;
         const { branches, settings } = await getStorage();
         const branch = branches.find((b) => b.id === branchId);
         if (!branch) {
@@ -279,7 +280,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (!reopened) {
           await new Promise((r) => setTimeout(r, 200));
         }
-        await sendInjectPrompt(tab.id, questionText);
+        await sendInjectPrompt(tab.id, questionText, Boolean(autoSend));
         sendResponse({ ok: true, branch });
         break;
       }

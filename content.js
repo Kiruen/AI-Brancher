@@ -557,19 +557,23 @@
       if (!isCollapsed) {
         const input = card.querySelector('.aib-append-input');
         const sendBtn = card.querySelector('.aib-append-send');
-        const doAppend = async () => {
+        const doAppend = async (autoSend = false) => {
           const q = input.value.trim();
           if (!q) return;
           input.value = '';
           await chrome.runtime.sendMessage({
             type: 'APPEND_TO_BRANCH',
             branchId: branch.id,
-            questionText: q
+            questionText: q,
+            autoSend
           });
         };
-        sendBtn.addEventListener('click', doAppend);
+        sendBtn.addEventListener('click', () => doAppend(false));
         input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') doAppend();
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            doAppend(e.ctrlKey || e.metaKey);
+          }
         });
 
         const bindCornerResize = (selector, isLeft) => {
@@ -717,7 +721,7 @@
   // Listen for prompt injection from background
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.type === 'INJECT_PROMPT') {
-      Adapters.injectPromptIntoInput(message.text).then((ok) => {
+      Adapters.injectPromptIntoInput(message.text, Boolean(message.autoSend)).then((ok) => {
         sendResponse({ ok });
       });
       return true;

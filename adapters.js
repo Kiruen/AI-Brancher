@@ -130,7 +130,26 @@ window.AIBrancherAdapters = (() => {
     return true;
   }
 
-  async function injectPromptIntoInput(text) {
+  function clickSendButton(platform) {
+    let btn = null;
+    if (platform === 'chatgpt') {
+      btn =
+        document.querySelector('button[data-testid="send-button"]') ||
+        document.querySelector('button[aria-label*="Send"]');
+    } else if (platform === 'gemini') {
+      btn =
+        document.querySelector('button.send-button') ||
+        document.querySelector('button[aria-label*="Send"]') ||
+        document.querySelector('button[aria-label*="发送"]');
+    }
+    if (btn && !btn.disabled) {
+      btn.click();
+      return true;
+    }
+    return false;
+  }
+
+  async function injectPromptIntoInput(text, autoSend = false) {
     const platform = detectPlatform();
     const maxWaitMs = 8000;
     const start = Date.now();
@@ -138,15 +157,21 @@ window.AIBrancherAdapters = (() => {
     while (Date.now() - start < maxWaitMs) {
       const el = findInputElement(platform);
       if (el) {
+        let ok = false;
         if (el.tagName === 'TEXTAREA') {
           el.focus();
           const existing = el.value ? el.value.trim() : '';
           const nextVal = existing ? `${existing}\n\n${text}` : text;
           setNativeTextareaValue(el, nextVal);
-          return true;
+          ok = true;
         } else {
-          return insertIntoContentEditable(el, text);
+          ok = insertIntoContentEditable(el, text);
         }
+        if (ok && autoSend) {
+          await new Promise((r) => setTimeout(r, 150));
+          clickSendButton(platform);
+        }
+        return ok;
       }
       await new Promise((r) => setTimeout(r, 250));
     }
