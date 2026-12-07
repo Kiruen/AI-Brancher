@@ -250,6 +250,24 @@
   z-index: 2147483640;
 }
 
+.aib-connector-line {
+  opacity: 0.38;
+  transition: opacity 0.15s ease;
+}
+
+.aib-connector-line.active {
+  opacity: 1;
+}
+
+@keyframes aib-flash {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(20, 184, 166, 0.55); }
+}
+
+.aib-highlight-flash {
+  animation: aib-flash 0.7s ease 2;
+}
+
 /* Side-Docked Branch Cards */
 .aib-side-card {
   position: fixed;

@@ -348,6 +348,7 @@
         <div class="aib-side-card-header">
           <span class="aib-side-card-title" title="${titleText.replace(/"/g, '&quot;')}">🌿 ${titleText}</span>
           <div class="aib-side-card-btns">
+            <button class="aib-icon-btn" data-act="locate" title="定位到原文高亮处">⌖</button>
             <button class="aib-icon-btn" data-act="jump" title="切换到此标签页">↗</button>
             <button class="aib-icon-btn" data-act="toggle" title="${isCollapsed ? '展开' : '收起'}">${isCollapsed ? '+' : '−'}</button>
             <button class="aib-icon-btn" data-act="close" title="隐藏小框">×</button>
@@ -371,6 +372,17 @@
       if (!isCollapsed && branch.askText) {
         card.querySelector('.aib-side-card-ask').textContent = branch.askText;
       }
+
+      card.querySelector('[data-act="locate"]').addEventListener('click', () => {
+        const hl = document.querySelector(`.aib-highlight[data-branch-id="${branch.id}"]`);
+        if (hl) {
+          hl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          hl.classList.remove('aib-highlight-flash');
+          void hl.offsetWidth;
+          hl.classList.add('aib-highlight-flash');
+          setTimeout(() => hl.classList.remove('aib-highlight-flash'), 1600);
+        }
+      });
 
       card.querySelector('[data-act="jump"]').addEventListener('click', () => {
         chrome.runtime.sendMessage({ type: 'SWITCH_TO_BRANCH_TAB', branchId: branch.id });
@@ -445,8 +457,10 @@
       }
 
       // Draw dashed connector line from highlight to card
-      if (rect && rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight) {
-        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      let line = null;
+      if (rect && rect.width > 0) {
+        line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('class', 'aib-connector-line');
         line.setAttribute('x1', String(rect.right + 4));
         line.setAttribute('y1', String(rect.top + rect.height / 2));
         line.setAttribute('x2', String(cardRect.left));
@@ -455,6 +469,15 @@
         line.setAttribute('stroke-width', '2');
         line.setAttribute('stroke-dasharray', '5,4');
         svg.appendChild(line);
+
+        const setLineActive = (active) => line.classList.toggle('active', active);
+        card.addEventListener('mouseenter', () => setLineActive(true));
+        card.addEventListener('mouseleave', () => setLineActive(false));
+        const hlEl = document.querySelector(`.aib-highlight[data-branch-id="${branch.id}"]`);
+        if (hlEl) {
+          hlEl.addEventListener('mouseenter', () => setLineActive(true));
+          hlEl.addEventListener('mouseleave', () => setLineActive(false));
+        }
       }
     });
   }
