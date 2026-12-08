@@ -95,8 +95,12 @@
   async function openBranchModal(selectedText, selectionRange) {
     if (activeModal) activeModal.remove();
 
-    const tabsResp = await chrome.runtime.sendMessage({ type: 'GET_AI_TABS' }).catch(() => ({ tabs: [] }));
+    const [tabsResp, winsResp] = await Promise.all([
+      chrome.runtime.sendMessage({ type: 'GET_AI_TABS' }).catch(() => ({ tabs: [] })),
+      chrome.runtime.sendMessage({ type: 'GET_WINDOWS' }).catch(() => ({ windows: [] }))
+    ]);
     const openAiTabs = (tabsResp && tabsResp.tabs ? tabsResp.tabs : []).filter((t) => !t.isCurrent);
+    const openWindows = winsResp && winsResp.windows ? winsResp.windows : [];
 
     const targets = [
       {
@@ -149,6 +153,12 @@
         <label class="aib-field-label">${t('targetLabel')}</label>
         <div class="aib-target-list"></div>
       </div>
+      <div class="aib-window-row">
+        <label class="aib-field-label">${t('spTargetWindow')}</label>
+        <select class="aib-window-select">
+          <option value="">${t('spWindowAuto')}</option>
+        </select>
+      </div>
       <div class="aib-modal-actions">
         <button class="aib-btn-secondary" data-action="cancel">${t('cancel')}</button>
         <button class="aib-btn-primary" data-action="submit">${t('submitTarget')}</button>
@@ -158,9 +168,22 @@
     modal.querySelector('.aib-quote-box').textContent = selectedText;
     const textarea = modal.querySelector('.aib-textarea');
     const targetListEl = modal.querySelector('.aib-target-list');
+    const windowRow = modal.querySelector('.aib-window-row');
+    const windowSelect = modal.querySelector('.aib-window-select');
+
+    openWindows.forEach((w) => {
+      const opt = document.createElement('option');
+      opt.value = String(w.id);
+      opt.textContent = w.label;
+      windowSelect.appendChild(opt);
+    });
+    if (settings.preferredWindowId) {
+      windowSelect.value = String(settings.preferredWindowId);
+    }
 
     function renderTargets() {
       targetListEl.innerHTML = '';
+      windowRow.style.display = selectedTarget.targetType === 'new' ? 'flex' : 'none';
       targets.forEach((t) => {
         const item = document.createElement('div');
         item.className = `aib-target-item ${selectedTarget.key === t.key ? 'selected' : ''}`;
@@ -211,7 +234,8 @@
           targetType: selectedTarget.targetType,
           targetPlatform: selectedTarget.targetPlatform,
           targetTabId: selectedTarget.targetTabId,
-          targetTabUrl: selectedTarget.targetTabUrl
+          targetTabUrl: selectedTarget.targetTabUrl,
+          targetWindowId: windowSelect.value ? Number(windowSelect.value) : null
         }
       }).catch(() => null);
 

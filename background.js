@@ -199,7 +199,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           targetPlatform,
           targetTabId,
           targetTabUrl,
-          targetBranchId
+          targetBranchId,
+          targetWindowId
         } = message.payload;
 
         const { branches, settings } = await getStorage();
@@ -211,7 +212,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         let injected = false;
         if (targetType === 'new') {
           const destUrl = PLATFORM_URLS[targetPlatform] || PLATFORM_URLS.chatgpt;
-          const newTab = await createTabInPreferredWindow(destUrl, settings.preferredWindowId);
+          const winId = targetWindowId !== undefined ? targetWindowId : settings.preferredWindowId;
+          const newTab = await createTabInPreferredWindow(destUrl, winId);
           await waitForTabReadyFast(newTab.id, 1500);
 
           const parts = [];
