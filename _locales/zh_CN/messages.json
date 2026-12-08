@@ -95,6 +95,9 @@
   "spTargetWindow": {
     "message": "新开/重开标签页窗口"
   },
+  "spBranchBtnOpacity": {
+    "message": "Branch 按钮不透明度"
+  },
   "spWindowAuto": {
     "message": "自动（当前窗口）"
   },

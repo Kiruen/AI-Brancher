@@ -95,6 +95,9 @@
   "spTargetWindow": {
     "message": "Target window for new/reopened tabs"
   },
+  "spBranchBtnOpacity": {
+    "message": "Branch button opacity"
+  },
   "spWindowAuto": {
     "message": "Auto (Current window)"
   },

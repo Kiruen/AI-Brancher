@@ -95,6 +95,9 @@
   "spTargetWindow": {
     "message": "新規/再オープンタブのウィンドウ"
   },
+  "spBranchBtnOpacity": {
+    "message": "Branch ボタンの不透明度"
+  },
   "spWindowAuto": {
     "message": "自動（現在のウィンドウ）"
   },

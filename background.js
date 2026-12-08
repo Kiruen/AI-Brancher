@@ -27,6 +27,7 @@ async function getStorage() {
     settings: {
       showSideCardsByDefault: true,
       preferredWindowId: null,
+      branchBtnOpacity: 100,
       ...(data.settings || {})
     }
   };

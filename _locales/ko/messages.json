@@ -95,6 +95,9 @@
   "spTargetWindow": {
     "message": "새/재오픈 탭 대상 창"
   },
+  "spBranchBtnOpacity": {
+    "message": "Branch 버튼 불투명도"
+  },
   "spWindowAuto": {
     "message": "자동 (현재 창)"
   },

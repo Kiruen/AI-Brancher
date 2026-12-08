@@ -17,6 +17,8 @@ const branchListEl = document.getElementById('branch-list');
 const searchInput = document.getElementById('search-input');
 const toggleSideCards = document.getElementById('toggle-side-cards');
 const selectTargetWindow = document.getElementById('select-target-window');
+const rangeBranchOpacity = document.getElementById('range-branch-opacity');
+const labelBranchOpacity = document.getElementById('label-branch-opacity');
 
 let allBranches = [];
 
@@ -42,6 +44,9 @@ async function loadData() {
   allBranches = resp.branches || [];
   if (resp.settings) {
     toggleSideCards.checked = resp.settings.showSideCardsByDefault !== false;
+    const opacity = resp.settings.branchBtnOpacity ?? 100;
+    rangeBranchOpacity.value = String(opacity);
+    labelBranchOpacity.textContent = `${opacity}%`;
     await loadWindows(resp.settings.preferredWindowId || '');
   } else {
     await loadWindows();
@@ -121,6 +126,17 @@ selectTargetWindow.addEventListener('change', async () => {
   await chrome.runtime.sendMessage({
     type: 'UPDATE_SETTINGS',
     settings: { preferredWindowId: val ? Number(val) : null }
+  });
+});
+
+rangeBranchOpacity.addEventListener('input', () => {
+  labelBranchOpacity.textContent = `${rangeBranchOpacity.value}%`;
+});
+
+rangeBranchOpacity.addEventListener('change', async () => {
+  await chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    settings: { branchBtnOpacity: Number(rangeBranchOpacity.value) }
   });
 });
 

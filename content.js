@@ -45,6 +45,7 @@
     const left = Math.min(window.innerWidth - 110, Math.max(8, rect.left + rect.width / 2 - 44));
     floatingBtn.style.top = `${top}px`;
     floatingBtn.style.left = `${left}px`;
+    floatingBtn.style.opacity = String((settings.branchBtnOpacity ?? 100) / 100);
 
     floatingBtn.addEventListener('mousedown', (e) => {
       e.preventDefault();
@@ -738,7 +739,10 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (changes.settings) {
-      settings = changes.settings.newValue || { showSideCardsByDefault: true };
+      settings = changes.settings.newValue || { showSideCardsByDefault: true, branchBtnOpacity: 100 };
+      if (floatingBtn) {
+        floatingBtn.style.opacity = String((settings.branchBtnOpacity ?? 100) / 100);
+      }
       if (settings.showSideCardsByDefault) {
         pageBranches.forEach((b) => openCardIds.add(b.id));
       } else {
