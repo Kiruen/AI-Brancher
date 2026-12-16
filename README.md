@@ -1,5 +1,7 @@
 # AI-Brancher
 
+**English** | [简体中文](README.zh-CN.md)
+
 A Chrome / Edge (Manifest V3) extension for branching out from AI conversations (ChatGPT, Gemini, and extensible to more) without ever losing your place or hijacking your current tab.
 
 ## Features
